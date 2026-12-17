@@ -1327,20 +1327,27 @@ const UI = (() => {
   function intro() {
     const s = $('#screen');
     s.className = ''; s.onclick = null;
+    window.scrollTo(0,0);
     const has = Game.hasSave();
-    s.innerHTML = `<div class="intro"><div>
-        <img class="diamond career-high-logo" src="icon-512.png?v=2.9.1" alt="커리어 하이 로고" width="120" height="120">
-        <h1>커리어 하이</h1><div class="career-high-wordmark">CAREER HIGH</div><p>고1 야구부에서 시작해<br>KBO와 메이저리그를 거쳐 은퇴할 때까지.</p></div>
-      <div class="menu"><button class="btn full sub" id="go-roster">실제 선수 명단 등록</button><button class="btn full sub" id="go-restore">저장 데이터 불러오기</button>${has ? '<button class="btn full" id="go-cont">이어하기</button>' : ''}<button class="btn full ${has ? 'sub' : ''}" id="go-new">새로 시작하기</button></div></div>`;
+    s.innerHTML = `<main class="intro" aria-label="커리어 하이 시작 화면">
+      <div class="intro-brand"><img class="career-high-logo" src="icon-512.png?v=2.9.1" alt="" width="64" height="64"><div><b>CAREER HIGH</b><small>BASEBALL CAREER SIMULATION</small></div></div>
+      <div class="intro-hero"><div class="intro-eyebrow"><span></span> THE PLAYER'S JOURNEY</div>
+        <h1>CAREER<br>HIGH<span>.</span></h1><div class="intro-korean">커리어 하이</div>
+        <p>고교 야구의 첫 경기부터<br>프로 무대의 마지막 시즌까지.</p>
+        <svg class="intro-field" viewBox="0 0 200 200" fill="none" aria-hidden="true"><path d="M100 14 186 100 100 186 14 100Z M100 44 156 100 100 156 44 100Z M100 186 100 100 M14 100 100 100 186 100" stroke="currentColor" stroke-width="1"/><circle cx="100" cy="100" r="15" stroke="currentColor"/><path d="M100 8 106 14 100 20 94 14Z M180 100 186 94 192 100 186 106Z M100 180 106 186 100 192 94 186Z M8 100 14 94 20 100 14 106Z" fill="currentColor"/></svg>
+      </div>
+      <div class="menu">${has ? '<button class="btn full" id="go-cont"><span>이어하기</span><span aria-hidden="true">→</span></button>' : ''}<button class="btn full ${has ? 'sub' : ''}" id="go-new"><span>새로 시작하기</span><span aria-hidden="true">→</span></button><div class="intro-tools"><button class="btn full sub" id="go-restore">저장 데이터 불러오기</button><button class="btn full sub" id="go-roster">실제 선수 명단 등록</button></div></div>
+      <footer class="intro-footer"><span>BASEBALL / CAREER MODE</span><span>V3.0.1</span></footer></main>`;
     $('#go-roster').onclick=rosterSheet;
     $('#go-restore').onclick=restoreSheet;
-    if (has) $('#go-cont').onclick = () => { if(!Game.load()){toast('저장 데이터를 읽지 못했어요');return;} view.tab = 'home'; render(); processPending(); };
+    if (has) $('#go-cont').onclick = () => { if(!Game.load()){toast('저장 데이터를 읽지 못했어요');return;} view.tab = 'home'; render(); window.scrollTo(0,0); processPending(); };
     $('#go-new').onclick = () => (has ? sheet({ title: '새로 시작할까요?', body: '<p>저장된 선수는 지워져요.</p>', row: true, buttons: [{ label: '취소', cls: 'sub' }, { label: '새로 시작', cls: 'danger', onClick: create }] }) : create());
   }
   function create() {
     const st = { pos: 'B', hand: 'RR', fpos: 'SS', school: 0, talent: Game.rollTalent() };
     const s = $('#screen');
     s.className = 'screen bare'; s.onclick = null;
+    window.scrollTo(0,0);
     s.innerHTML = `<div class="hdr"><div><h1>선수 만들기</h1><small>구단 및 선수 명칭 선택 · 가상 시뮬레이션</small><div class="date">2027년 3월, 고등학교 1학년</div></div></div>
       <div class="card" style="display:flex;flex-direction:column;gap:14px">
         <div class="field"><label for="cr-name">이름</label><div class="row"><input id="cr-name" maxlength="8" placeholder="선수 이름"><input id="cr-num" type="number" min="0" max="99" value="17" style="width:84px;text-align:center" aria-label="등번호"></div></div>
@@ -1359,9 +1366,11 @@ const UI = (() => {
       $$('#cr-fpos button', s).forEach((b) => {
         b.disabled = pitcherOnly;
         b.classList.toggle('on', !pitcherOnly && b.dataset.v === st.fpos);
-        b.style.opacity = pitcherOnly ? '0.4' : '';
+        b.style.opacity = pitcherOnly ? '0.45' : '';
+        b.setAttribute('aria-pressed', String(!pitcherOnly && b.dataset.v === st.fpos));
       });
       $('#cr-fpos-tip', s).textContent = pitcherOnly ? '투수는 수비 포지션을 선택하지 않습니다.' : FPOS_TIP[st.fpos];
+      $$('#cr-pos button,#cr-hand button', s).forEach(b => b.setAttribute('aria-pressed', String(b.classList.contains('on'))));
       const t = st.talent, b = t.bat, p = t.pit;
       const pot = Math.max(1, Math.min(5, Math.round((t.pot - 50) / 9)));
       const cells = [];
@@ -1380,7 +1389,7 @@ const UI = (() => {
       const name = $('#cr-name', s).value.trim();
       if (!name) { toast('이름을 입력해 주세요'); $('#cr-name', s).focus(); return; }
       Game.newGame({ name, num: Math.max(0, Math.min(99, +$('#cr-num', s).value || 17)), pos: st.pos, fpos: st.pos === 'P' ? 'RF' : st.fpos, throws: st.hand[0], bats: st.hand[1], look: { skin: '#f0c8a8', hair: '#1e1612' }, school: st.school, talent: st.talent });
-      view.tab = 'home'; render(); processPending();
+      view.tab = 'home'; render(); window.scrollTo(0,0); processPending();
     };
     draw();
   }
