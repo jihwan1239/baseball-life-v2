@@ -1354,8 +1354,14 @@ const UI = (() => {
       <button class="btn full sub" id="cr-back">뒤로</button>`;
     bindNameSettings(s,()=>{const el=$('#cr-school',s);el.innerHTML=SCHOOLS.map((sc,i)=>`<option value="${i}">${esc(sc.name)} (${esc(sc.region)}) 전력 ${'★'.repeat(Math.max(1,Math.round((sc.str-58)/4)))}</option>`).join('');el.value=st.school;});
     const draw = () => {
-      $('#cr-fpos-wrap', s).hidden = st.pos === 'P';
-      $('#cr-fpos-tip', s).textContent = FPOS_TIP[st.fpos];
+      const pitcherOnly = st.pos === 'P';
+      $('#cr-fpos-wrap', s).hidden = false;
+      $$('#cr-fpos button', s).forEach((b) => {
+        b.disabled = pitcherOnly;
+        b.classList.toggle('on', !pitcherOnly && b.dataset.v === st.fpos);
+        b.style.opacity = pitcherOnly ? '0.4' : '';
+      });
+      $('#cr-fpos-tip', s).textContent = pitcherOnly ? '투수는 수비 포지션을 선택하지 않습니다.' : FPOS_TIP[st.fpos];
       const t = st.talent, b = t.bat, p = t.pit;
       const pot = Math.max(1, Math.min(5, Math.round((t.pot - 50) / 9)));
       const cells = [];
@@ -1365,7 +1371,7 @@ const UI = (() => {
     };
     const seg = (id, key) => { $(id, s).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; $$(id + ' button', s).forEach((x) => x.classList.toggle('on', x === b)); st[key] = b.dataset.v; draw(); }; };
     seg('#cr-pos', 'pos'); seg('#cr-hand', 'hand');
-    $('#cr-fpos', s).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; $$('#cr-fpos button', s).forEach((x) => x.classList.toggle('on', x === b)); st.fpos = b.dataset.v; draw(); };
+    $('#cr-fpos', s).onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled || st.pos === 'P') return; $$('#cr-fpos button', s).forEach((x) => x.classList.toggle('on', x === b)); st.fpos = b.dataset.v; draw(); };
     $('#cr-school', s).onchange = (e) => (st.school = +e.target.value);
     let rolls = 5;
     $('#cr-roll', s).onclick = (e) => { if (rolls <= 0) return; rolls--; st.talent = Game.rollTalent(); draw(); e.currentTarget.textContent = rolls ? `다시 뽑기 (${rolls})` : '기회 소진'; e.currentTarget.disabled = !rolls; };
