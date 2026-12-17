@@ -509,3 +509,8 @@ input,select,textarea { max-width:100%;font-size:16px; }
 .brand-metrics b{font-size:17px;}.brand-offer{border-left:3px solid var(--team);padding:8px 10px;margin:8px 0;display:flex;flex-direction:column;gap:4px;}
 .brand-deal{border:1px solid var(--line,#e1e4e7);border-radius:12px;padding:15px;margin:0 0 12px;display:flex;flex-direction:column;gap:6px;}
 .brand-deal h2{font-size:16px;margin:0;}.brand-deal strong{font-size:24px;color:var(--team);letter-spacing:-.6px;}
+
+/* Career High branding (v2.9.1) */
+.intro .career-high-logo { width: 120px; height: 120px; object-fit: contain; border-radius: 26px; margin: 0 0 18px; }
+.career-high-wordmark { font-size: 12px; font-weight: 800; letter-spacing: .24em; color: #8b672b; margin-top: 7px; }
+@media(max-height:580px){ .intro .career-high-logo { width:76px; height:76px; border-radius:17px; margin-bottom:12px; } }
