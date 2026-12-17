@@ -483,3 +483,29 @@ input,select,textarea { max-width:100%;font-size:16px; }
 .auto-progress { bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
 @media (max-height: 580px) { .intro { justify-content: flex-start; gap: 20px; } .intro .diamond { width: 60px; height: 60px; margin-bottom: 12px; } }
 @media (max-width: 360px) { .card { padding: 11px; } .action-card .tile { padding: 7px 6px; column-gap: 5px; } .profile-card .avatar { width: 64px; height: 64px; } }
+/* v2.6.1: compact training strategy card */
+.strategy-card { border-top: 3px solid var(--team); }
+.strategy-card .card-t { margin-bottom: 8px; }
+.strategy-card .card-t small { font-weight:700; color:var(--team); }
+.strategy-card .gauges { margin: 4px 0 8px; }
+.strategy-card .gauge { font-size:12px; gap:8px; }
+.strategy-card .kv { padding:6px 0; font-size:13px; gap:8px; }
+.strategy-card .kv b { text-align:right; }
+.strategy-card .hint { line-height:1.5; font-size:12px; }
+.strategy-card .strategy-note { padding:8px 10px; background:var(--card2); border-radius:9px; font-size:12px; line-height:1.5; color:var(--sub); }
+.strategy-preferred { border-left:3px solid var(--team); padding-left:9px; }
+
+/* v2.8.0 military status */
+.military-card { border-left: 3px solid var(--team); }
+.military-card .kv { margin-top: 6px; }
+.military-card .hint { margin: 10px 0; line-height: 1.55; }
+.military-badge { color: var(--team); font-weight: 700; }
+
+/* v2.9.0 — franchise & sponsorship */
+.brand-card .brand-tier,.brand-tier{color:var(--team);font-weight:700;}
+.brand-card .brand-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;}
+.brand-metrics>div{background:var(--bg,#f2f4f6);border-radius:9px;padding:9px 11px;display:flex;flex-direction:column;gap:4px;}
+.brand-metrics small,.brand-offer small,.brand-deal small{font-size:11px;opacity:.8;}
+.brand-metrics b{font-size:17px;}.brand-offer{border-left:3px solid var(--team);padding:8px 10px;margin:8px 0;display:flex;flex-direction:column;gap:4px;}
+.brand-deal{border:1px solid var(--line,#e1e4e7);border-radius:12px;padding:15px;margin:0 0 12px;display:flex;flex-direction:column;gap:6px;}
+.brand-deal h2{font-size:16px;margin:0;}.brand-deal strong{font-size:24px;color:var(--team);letter-spacing:-.6px;}
