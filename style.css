@@ -514,3 +514,103 @@ input,select,textarea { max-width:100%;font-size:16px; }
 .intro .career-high-logo { width: 120px; height: 120px; object-fit: contain; border-radius: 26px; margin: 0 0 18px; }
 .career-high-wordmark { font-size: 12px; font-weight: 800; letter-spacing: .24em; color: #8b672b; margin-top: 7px; }
 @media(max-height:580px){ .intro .career-high-logo { width:76px; height:76px; border-radius:17px; margin-bottom:12px; } }
+
+/* ===== 디자인 시스템 v3: 전광판 헤더 + 박스스코어 밀도. 그림자·그라데이션 없음 ===== */
+:root{--bg:#eceef1;--card:#fff;--card2:#f4f5f7;--line:#d8dce2;--text:#12171f;--sub:#56606e;--faint:#98a1ad;--nav:#14233b;--on-nav:#fff;--shadow:none;--r:6px;
+--fnum:'Barlow Semi Condensed','Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1118;--card:#151c26;--card2:#1c2531;--line:#2b3644;--text:#eef1f5;--sub:#9da8b7;--faint:#66717f;--nav:#1a2a45}}
+:root[data-theme="dark"]{--bg:#0c1118;--card:#151c26;--card2:#1c2531;--line:#2b3644;--text:#eef1f5;--sub:#9da8b7;--faint:#66717f;--nav:#1a2a45}
+html,body{font-size:14px;line-height:1.45}
+.screen{gap:8px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+.num,td,.tnum,.kpi b,.statline b,.talent b,.profile .ovr,.summary b,.big-score,.games b,.kv b,.gauge em{font-family:var(--fnum);font-variant-numeric:tabular-nums;letter-spacing:0}
+
+.hdr{margin:calc(-1 * max(12px,env(safe-area-inset-top,0px))) -10px 0;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;background:var(--nav);color:var(--on-nav);border-bottom:3px solid var(--team)}
+.hdr h1{font-size:20px;letter-spacing:-.4px}
+.hdr .date,.hdr small{color:#b9c3d3;font-size:12px}
+.hdr .icon-btn{background:transparent;border-color:#ffffff33;color:#fff;border-radius:var(--r)}
+
+.card{border-radius:var(--r);padding:12px;box-shadow:none}
+.card-t{margin:-2px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.card-t h3{font-size:14px;font-weight:800}
+.card-t small{font-size:12px}
+.profile-card{border-top:1px solid var(--line);border-left:4px solid var(--team)}
+.profile{gap:12px}
+.avatar,.profile .avatar{border-radius:var(--r)}
+.profile .ovr{font-size:30px;line-height:1.1}
+
+.kpis{gap:0;border-block:1px solid var(--line)}
+.kpi{background:none;border-radius:0;padding:7px 4px;text-align:center}
+.kpi+.kpi{border-left:1px solid var(--line)}
+.kpi small{font-size:11px;color:var(--sub)}
+.kpi b{font-size:22px;font-weight:700}
+.bar{height:5px;border-radius:1px}.bar i{border-radius:1px;background-image:none}
+
+.tiles{gap:6px}
+.tile,.action-card .tile{border-radius:var(--r);min-height:76px;background:var(--card2);padding:10px}
+.tile small{font-size:11px}
+.action-card .tile[data-act="train"],.action-card .tile[data-act="rest"]{border-color:var(--line);border-top:3px solid var(--team)}
+.li{min-height:52px;padding-block:8px}
+.li .ic,.shop-row .ic{border-radius:var(--r)}
+
+.btn{min-height:46px;border-radius:var(--r);font-weight:700;box-shadow:none}
+.btn.sub,.mini.sub{border:1px solid var(--line)}
+.mini{border-radius:var(--r)}
+.seg{background:none;border:1px solid var(--line);border-radius:var(--r);padding:0;gap:0;overflow:hidden}
+.seg button{border-radius:0;box-shadow:none}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--nav);color:var(--on-nav)}
+.chips{gap:6px}
+.chip{border-radius:var(--r);border:1px solid var(--line)}
+.chip.on,.chip.ng-c.on{background:var(--nav);border-color:var(--nav);color:var(--on-nav)}
+.tag,.badge,.pd-pill{border-radius:3px}
+input,select{border-radius:var(--r)!important;border:1px solid var(--line);background:var(--card2);min-height:44px}
+
+th{font-size:11px;font-weight:700;color:var(--sub);background:var(--card2);border-bottom:1px solid var(--text)}
+th,td{padding:7px 6px}
+td{font-size:14px}
+.statline,.talent,.summary{gap:1px;background:var(--line);border:1px solid var(--line)}
+.statline>div,.talent>div,.summary>div{background:var(--card);border-radius:0;padding:7px 8px}
+.talent b{font-size:20px}
+
+.offer{border-radius:var(--r);border:1px solid var(--line);border-left:4px solid var(--faint);box-shadow:none}
+.offer.ok{border-left-color:var(--good)}
+.draft,.report-summary,.news-flash,.hero,.hero .ph,.asset-photo,.night-img img,.career-art,.chat-big{border-radius:var(--r)}
+.draft{background-image:none!important}
+.cb{border-radius:8px}
+
+.tabbar{box-shadow:none;border-top:1px solid var(--line);padding-top:0}
+.tabbar nav{gap:0}
+.tabbar button{border-radius:0;border-top:2px solid transparent;font-size:11px}
+.tabbar button.on{background:none;border-top-color:var(--team)}
+.tabbar button svg{width:22px;height:22px}
+
+.sheet{border-radius:10px 10px 0 0;border-top:3px solid var(--team)}
+.sheet h2{font-size:17px;font-weight:800;padding-bottom:10px;border-bottom:1px solid var(--line)}
+#toast{border-radius:var(--r);box-shadow:none}
+
+/* v3.0.1 — final UI pass. Preserve the v3 scorecard system. */
+:root{--r:10px;--nav:#14233b;--gold:#c8ad77;--blue:#377dd2}
+html{scrollbar-gutter:stable;scroll-padding-bottom:80px}
+#app{max-width:480px;min-height:100dvh}
+.screen{padding:0 max(12px,env(safe-area-inset-right,0px)) calc(74px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));gap:10px}
+.screen.bare{padding-bottom:max(24px,env(safe-area-inset-bottom,0px))}
+.hdr{margin:0 calc(-1 * max(12px,env(safe-area-inset-right,0px))) 0 calc(-1 * max(12px,env(safe-area-inset-left,0px)));padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;border-bottom-width:3px;gap:10px}
+.hdr>div{min-width:0}.hdr h1{font-size:21px;line-height:1.3}.hdr .date{line-height:1.5;overflow-wrap:anywhere}.hdr .icon-btn{flex:none}
+.card{padding:14px;border-radius:var(--r)}.card-t h3{font-size:15px}.card-t small{font-size:11px;line-height:1.35}
+.profile-card{border-top:1px solid var(--line);border-left:3px solid var(--team)}.profile-card .avatar{border-radius:8px}.profile-card .ovr{font-size:28px}.profile-card .kpis{padding-top:6px;padding-bottom:5px;gap:0}.profile-card .kpi{padding:5px 4px;background:none;border-radius:0}.profile-card .kpi b{font-size:22px}.profile-card .kpi small{font-size:11px}.profile-card .gauges{gap:5px}
+.action-card .tile{min-height:62px;padding:8px;border-radius:7px}.action-card .tile b{font-size:14px}.action-card .tile small{font-size:11px}.action-card .tile[data-act="train"],.action-card .tile[data-act="rest"]{border-top:1px solid var(--line);border-left:3px solid var(--team)}
+.seg button,.chip,.mini{min-height:44px}.seg button{min-width:0;overflow-wrap:anywhere}.chip:disabled{cursor:not-allowed}.field+.field{margin-top:3px}.field input,.field select{font-size:16px}.field .row>*{min-width:0}.field label{font-size:13px}
+.tabbar{padding-inline:0}.tabbar nav{max-width:480px}.tabbar button{min-height:51px;padding:5px 0;gap:3px}.tabbar button.on{font-weight:800}.tabbar button svg{width:20px;height:20px}
+.sheet{max-width:480px;border-radius:14px 14px 0 0;max-height:90dvh}.sheet .s-body{overscroll-behavior:contain}.sheet .s-btns .btn{min-height:46px}.sheet .s-btns.row{flex-wrap:wrap}.sheet .s-btns.row .btn{flex:1 1 120px}
+.kv{gap:10px}.kv>span{min-width:0;overflow-wrap:anywhere}.kv>b{min-width:0;text-align:right;overflow-wrap:anywhere}.li .tx small{overflow-wrap:anywhere}.li .val{max-width:45%;overflow-wrap:anywhere;text-align:right}.btn{overflow-wrap:anywhere}.tbl-wrap{max-width:100%}.tbl-wrap:focus-visible{outline-offset:-2px}.auto-progress{bottom:calc(64px + env(safe-area-inset-bottom,0px));border-radius:10px}
+/* Title screen: editorial sports identity, flat controls, no visual effects. */
+body:has(.intro){background:#101b2d}
+.intro{--intro-muted:#b3bece;--intro-line:#3b485b;position:relative;display:flex;min-height:100vh;min-height:100dvh;justify-content:center;gap:clamp(25px,5dvh,44px);padding:calc(28px + env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-right,0px)) calc(22px + env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px));background:#14233b;color:#f5f3ed;overflow:hidden;color-scheme:dark}
+.intro-brand{display:flex;align-items:center;gap:12px;padding-bottom:17px;border-bottom:1px solid var(--intro-line)}
+.intro .career-high-logo{display:block;width:56px;height:56px;object-fit:contain;border-radius:12px;margin:0;flex:none}.intro-brand b,.intro-brand small{display:block}.intro-brand b{font-family:var(--fnum);font-size:17px;letter-spacing:.08em}.intro-brand small{font-size:9px;color:var(--intro-muted);letter-spacing:.09em;margin-top:3px}
+.intro-hero{position:relative;isolation:isolate;min-width:0}.intro-eyebrow{display:flex;align-items:center;gap:8px;font-size:10px;font-weight:700;letter-spacing:.13em;color:var(--gold);margin-bottom:15px}.intro-eyebrow span{display:block;width:16px;height:2px;background:var(--gold)}
+.intro h1{font-family:var(--fnum);font-size:clamp(57px,16vw,78px);font-weight:700;line-height:.88;letter-spacing:-.035em;margin:0;color:#f5f3ed}.intro h1 span{color:var(--gold)}.intro-korean{font-size:19px;font-weight:700;margin-top:17px;letter-spacing:-.5px}.intro p{font-size:14px;color:var(--intro-muted);line-height:1.65;margin:10px 0 0}.intro-field{position:absolute;z-index:-1;right:-70px;top:0;width:245px;height:245px;color:#c8ad77;opacity:.13;pointer-events:none}
+.intro .menu{display:flex;flex-direction:column;gap:9px}.intro .menu .btn{order:0;min-height:53px;padding:12px 16px;font-size:15px;border-radius:7px;flex-direction:row;justify-content:space-between;text-align:left;gap:10px}.intro .menu .btn:not(.sub){order:0;background:#e7d1a6;color:#14233b;border:1px solid #e7d1a6}.intro .menu .btn.sub{background:transparent;color:#f5f3ed;border:1px solid #708096}.intro .menu .btn span:last-child{font-size:20px;line-height:1}.intro-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:5px}.intro .menu .intro-tools .btn.sub,.intro #go-roster{order:0;min-height:45px;padding:8px 5px;border:0;border-top:1px solid var(--intro-line);border-radius:0;color:var(--intro-muted);background:transparent;font-size:12px;justify-content:center;text-align:center;font-weight:600}.intro-footer{display:flex;justify-content:space-between;gap:8px;align-items:center;color:var(--intro-muted);font-size:9px;letter-spacing:.07em;font-weight:600;border-top:1px solid var(--intro-line);padding-top:12px}
+@media(max-width:360px){.screen{padding-inline:10px}.hdr{margin-inline:-10px}.card{padding:11px}.intro{padding-inline:20px}.intro .menu .intro-tools .btn.sub{font-size:11px}.action-card .tile{padding:7px 6px;column-gap:6px}}
+@media(max-height:650px){.intro{gap:22px;justify-content:flex-start;padding-top:calc(20px + env(safe-area-inset-top,0px))}.intro .career-high-logo{width:44px;height:44px}.intro h1{font-size:clamp(48px,13vw,64px)}.intro-brand{padding-bottom:12px}.intro-eyebrow{margin-bottom:10px}.intro-korean{margin-top:12px}.intro p{margin-top:6px}.intro .menu .btn{min-height:47px}.intro-field{width:190px;height:190px}.intro-footer{padding-top:8px}}
+@media(min-width:700px){.sheet{border-radius:14px}.intro{border-inline:1px solid #25364d}.screen{padding-top:0}}
