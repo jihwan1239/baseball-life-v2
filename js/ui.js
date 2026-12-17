@@ -198,7 +198,7 @@ const UI = (() => {
     const recommendedAction=Game.campNeedsPlan()?'campPlan':Game.campActive()?(recommendation==='train'?'camp':'campLight'):recommendation;
     if (!Game.militaryInfo().active && S.phase !== 'HS' && !Game.campActive() && !Game.campNeedsPlan()) acts.push({ id: 'date', name: '데이트', icon: 'love', sub: S.partner ? '연인과 시간 보내기' : '호감도 올리기' });
     const iconOf = { train: 'train', rest: 'rest', star: 'star', coin: 'coin', heart: 'fan', chart: 'video', cal: 'book' };
-    return `${header('야구 인생')}
+    return `${header('커리어 하이')}
       ${militaryCard()}
       ${S.faV2?.market?`<div class="card"><div class="card-t"><h3>FA 협상 중</h3><small>${S.faV2.market.profile.grade}등급 · 미계약</small></div><p class="small">${esc(S.faV2.market.notice||'유효한 계약 제안을 검토 중입니다.')}</p><div class="kv"><span>다음 회신</span><b>${Math.max(0,S.faV2.market.next-S.stats.weeks)}주 후</b></div><small class="muted">계약 전 개인 훈련 · 구단 급여 및 공식 경기 없음</small></div>`:''}
       <div class="card profile-card">
@@ -1329,8 +1329,8 @@ const UI = (() => {
     s.className = ''; s.onclick = null;
     const has = Game.hasSave();
     s.innerHTML = `<div class="intro"><div>
-        <svg class="diamond" viewBox="0 0 120 120"><rect x="24" y="24" width="72" height="72" rx="6" transform="rotate(45 60 60)" fill="var(--field)" stroke="var(--team)" stroke-width="3"/><circle cx="60" cy="60" r="7" fill="var(--team)"/></svg>
-        <h1>야구 인생</h1><p>고1 야구부에서 시작해<br>KBO와 메이저리그를 거쳐 은퇴할 때까지.</p></div>
+        <img class="diamond career-high-logo" src="icon-512.png?v=2.9.1" alt="커리어 하이 로고" width="120" height="120">
+        <h1>커리어 하이</h1><div class="career-high-wordmark">CAREER HIGH</div><p>고1 야구부에서 시작해<br>KBO와 메이저리그를 거쳐 은퇴할 때까지.</p></div>
       <div class="menu"><button class="btn full sub" id="go-roster">실제 선수 명단 등록</button><button class="btn full sub" id="go-restore">저장 데이터 불러오기</button>${has ? '<button class="btn full" id="go-cont">이어하기</button>' : ''}<button class="btn full ${has ? 'sub' : ''}" id="go-new">새로 시작하기</button></div></div>`;
     $('#go-roster').onclick=rosterSheet;
     $('#go-restore').onclick=restoreSheet;
@@ -1395,7 +1395,7 @@ const UI = (() => {
       <div class="card"><div class="card-t"><h3>인생</h3></div>
         <div class="kv"><span>모은 돈</span><b>${Game.won(S.money)}</b></div><div class="kv"><span>집</span><b>${HOUSES.find((x) => x.id === S.house).name}</b></div>
         <div class="kv"><span>차</span><b>${S.car ? CARS.find((x) => x.id === S.car).name : '-'}</b></div><div class="kv"><span>배우자</span><b>${h ? h.name : '-'}</b></div></div>
-      ${albumCard()}<button class="btn full" id="end-new">새로운 야구 인생</button>`;
+      ${albumCard()}<button class="btn full" id="end-new">새로운 커리어 시작</button>`;
     $('#end-new').onclick = () => { Game.archiveCareer(); Game.wipe(); create(); };
   }
 
