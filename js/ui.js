@@ -64,127 +64,19 @@ const UI = (() => {
   function playerStage(age) {
     return age < 19 ? 'young' : age < 26 ? 'rookie' : age < 33 ? 'prime' : age < 40 ? 'veteran' : 'senior';
   }
-  function mulberry32(a) { return function () { let t = a += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-  function hashCode(str) { let h = 0; for (let i = 0; i < str.length; i++) h = Math.imul(31, h) + str.charCodeAt(i) | 0; return Math.abs(h || 1); }
-  function mixHex(a, b, t) {
-    const pa = parseInt(String(a || '#000').slice(1), 16), pb = parseInt(String(b || '#000').slice(1), 16);
-    const ar = pa >> 16 & 255, ag = pa >> 8 & 255, ab = pa & 255;
-    const br = pb >> 16 & 255, bg = pb >> 8 & 255, bb = pb & 255;
-    const r = Math.round(ar + (br - ar) * t), g = Math.round(ag + (bg - ag) * t), bl = Math.round(ab + (bb - ab) * t);
-    return '#' + [r, g, bl].map((v) => v.toString(16).padStart(2, '0')).join('');
-  }
-  function playerSeed() {
-    const S = G() || {};
-    return (S.look && S.look.profileSeed) || hashCode([S.name || 'player', S.num || 0, S.school || '', S.year || 2027].join('|'));
-  }
   function playerPortraitSrc() {
     const S = G() || {};
-    const age = S.age || 16;
-    const stage = playerStage(age);
-    const stageIdx = { young: 0, rookie: 1, prime: 2, veteran: 3, senior: 4 }[stage] || 0;
-    const seed = playerSeed();
-    const rr = mulberry32(seed);
-    const team = (Game.myColors && Game.myColors()) || { c1: '#345a8a', c2: '#e5d8bd' };
-    const skins = ['#f3d2b8', '#edc7aa', '#dca884', '#c88f69', '#b37953', '#8e5e3f'];
-    const hairs = ['#171412', '#2c231e', '#3f3128', '#5b4332', '#6a4b36', '#101828'];
-    const brows = ['#1e1e1e', '#2b211c', '#4b382a'];
-    const mouths = ['#7a4737', '#8a5848', '#5d3d35'];
-    const skin = skins[Math.floor(rr() * skins.length)];
-    const hairBase = hairs[Math.floor(rr() * hairs.length)];
-    const brow = brows[Math.floor(rr() * brows.length)];
-    const mouthCol = mouths[Math.floor(rr() * mouths.length)];
-    const faceW = 116 + Math.floor(rr() * 20);
-    const faceH = 142 + Math.floor(rr() * 18);
-    const jaw = 12 + Math.floor(rr() * 10);
-    const eyeGap = 32 + Math.floor(rr() * 10);
-    const eyeTilt = Math.round((rr() - 0.5) * 8);
-    const noseW = 12 + Math.floor(rr() * 8);
-    const ear = 14 + Math.floor(rr() * 6);
-    const mouthW = 28 + Math.floor(rr() * 16);
-    const smile = Math.round((rr() - 0.2) * 18);
-    const hairStyle = Math.floor(rr() * 6);
-    const shirtType = Math.floor(rr() * 3);
-    const mole = rr() > 0.72 ? { x: 240 + Math.round((rr() - 0.5) * 54), y: 236 + Math.round((rr() - 0.5) * 44) } : null;
-    const ageGray = [0, 0.05, 0.1, 0.3, 0.62][stageIdx];
-    const wrinkle = [0, 0, 0.15, 0.4, 0.8][stageIdx];
-    const hair = mixHex(hairBase, '#d8d8d8', ageGray);
-    const bg1 = mixHex(team.c1 || '#345a8a', '#ffffff', 0.18 + stageIdx * 0.04);
-    const bg2 = mixHex(team.c2 || '#e5d8bd', '#0f172a', 0.15);
-    const jersey = team.c1 || '#345a8a';
-    const trim = team.c2 || '#e5d8bd';
-    const jerseyShadow = mixHex(jersey, '#0f172a', 0.3);
-    const cheeks = mixHex(skin, '#f08b88', 0.25);
-    const under = mixHex(skin, '#8d5d43', 0.32);
-    const eyeWhite = '#f7f7f7';
-    const pupils = '#151515';
-    const jerseyNumber = String(S.num || 17).padStart(2, '0');
-    let hairPath = '';
-    if (hairStyle === 0) hairPath = `<path d="M147 176c8-39 39-72 95-72 52 0 85 28 98 72-14-7-25-9-38-9-8 0-14 1-20 3-8-18-25-28-50-28-27 0-50 11-67 34-5-1-10-2-16-2-13 0-24 3-34 10Z" fill="${hair}"/>`;
-    else if (hairStyle === 1) hairPath = `<path d="M145 184c10-49 42-81 98-81 35 0 66 12 85 43-16-4-32-1-48 11-11-13-25-19-44-19-24 0-47 12-69 37-7-1-14 1-22 9Z" fill="${hair}"/><path d="M268 115c24 7 38 20 50 40-26-8-47-6-65 3 3-16 7-28 15-43Z" fill="${mixHex(hair,'#fff',0.12)}" opacity=".45"/>`;
-    else if (hairStyle === 2) hairPath = `<path d="M151 190c7-44 37-70 91-70 56 0 86 27 95 70-9-11-21-17-36-17-11 0-20 2-28 7-11-14-26-21-45-21-24 0-43 10-59 31-6-2-12-3-18-3-0 0-0 0 0 0Z" fill="${hair}"/>`;
-    else if (hairStyle === 3) hairPath = `<path d="M143 188c10-37 34-76 98-76 62 0 88 36 96 76-11-7-21-10-34-10-8 0-14 1-22 4-10-16-31-26-57-26-27 0-46 8-61 23-5-2-11-3-20-3Z" fill="${hair}"/><path d="M155 154c14-10 28-18 47-20 18-2 33 0 47 6 18 7 31 8 49 2-9-20-35-39-58-39-40 0-66 18-85 51Z" fill="${mixHex(hair,'#fff',0.15)}" opacity=".42"/>`;
-    else if (hairStyle === 4) hairPath = `<path d="M149 184c10-41 41-74 95-74 55 0 87 30 98 74-16-10-32-14-50-11-14-15-30-21-51-21-31 0-55 13-76 42-6-4-10-8-16-10Z" fill="${hair}"/><path d="M290 111c20 12 32 29 40 52-20-6-39-6-56 0 0-23 5-39 16-52Z" fill="${mixHex(hair,'#fff',0.1)}" opacity=".5"/>`;
-    else hairPath = `<path d="M146 183c7-48 38-78 96-78 56 0 89 30 96 78-14-10-29-14-44-13-13-15-28-22-49-22-33 0-56 16-72 40-9-5-17-7-27-5Z" fill="${hair}"/><path d="M181 112c17-7 35-11 56-11 32 0 57 8 75 28-37-10-76-8-114 5-6-6-11-14-17-22Z" fill="${mixHex(hair,'#fff',0.1)}" opacity=".45"/>`;
-    const sideburns = stageIdx >= 3 ? `<path d="M166 196c-2 21-3 36 0 56" stroke="${mixHex(hair,'#fff',0.12)}" stroke-width="5" stroke-linecap="round" opacity=".7"/><path d="M314 196c2 21 3 36 0 56" stroke="${mixHex(hair,'#fff',0.12)}" stroke-width="5" stroke-linecap="round" opacity=".7"/>` : '';
-    const wrinkles = wrinkle ? `<path d="M194 228c8 ${-2*wrinkle} 18 ${-2*wrinkle} 26 0" stroke="${under}" stroke-width="1.4" opacity="${0.32*wrinkle}" fill="none"/><path d="M260 228c8 ${-2*wrinkle} 18 ${-2*wrinkle} 26 0" stroke="${under}" stroke-width="1.4" opacity="${0.32*wrinkle}" fill="none"/><path d="M208 291c21 ${2*wrinkle} 41 ${2*wrinkle} 64 0" stroke="${under}" stroke-width="1.2" opacity="${0.25*wrinkle}" fill="none"/>` : '';
-    const underEyes = stageIdx >= 2 ? `<path d="M189 247c10 5 22 5 31 0" stroke="${under}" stroke-width="1.2" opacity="${0.18 + wrinkle * 0.14}" fill="none"/><path d="M260 247c10 5 22 5 31 0" stroke="${under}" stroke-width="1.2" opacity="${0.18 + wrinkle * 0.14}" fill="none"/>` : '';
-    const facialHair = stageIdx >= 3 && rr() > 0.45 ? `<path d="M204 305c14 10 58 10 72 0" stroke="${mixHex(hair,'#111',0.1)}" stroke-width="6" stroke-linecap="round" opacity=".28"/><path d="M220 299c8 4 23 4 40 0" stroke="${mixHex(hair,'#111',0.1)}" stroke-width="3" stroke-linecap="round" opacity=".35"/>` : '';
-    const accessory = rr() > 0.76 ? `<rect x="170" y="248" width="16" height="7" rx="3.5" fill="rgba(255,255,255,.45)" transform="rotate(-8 170 248)"/>` : rr() > 0.52 ? `<rect x="188" y="260" width="34" height="6" rx="3" fill="#101010" opacity=".15"/><rect x="258" y="260" width="34" height="6" rx="3" fill="#101010" opacity=".15"/>` : '';
-    const collar = shirtType === 0 ? `<path d="M183 375 240 408l57-33" stroke="${trim}" stroke-width="11" stroke-linecap="round"/>` : shirtType === 1 ? `<path d="M168 362h144" stroke="${trim}" stroke-width="10" stroke-linecap="round"/><path d="M240 362v47" stroke="${trim}" stroke-width="8"/>` : `<path d="M190 363c15 16 29 31 50 47 22-16 36-31 50-47" stroke="${trim}" stroke-width="10" fill="none" stroke-linecap="round"/>`;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" role="img" aria-label="선수 프로필">
-      <defs>
-        <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient>
-        <linearGradient id="shine" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="rgba(255,255,255,.9)"/><stop offset="100%" stop-color="rgba(255,255,255,0)"/></linearGradient>
-        <radialGradient id="faceGlow" cx="50%" cy="30%" r="70%"><stop offset="0%" stop-color="${mixHex(skin,'#ffffff',0.2)}"/><stop offset="100%" stop-color="${skin}"/></radialGradient>
-      </defs>
-      <rect width="480" height="480" rx="60" fill="url(#bg)"/>
-      <circle cx="390" cy="88" r="44" fill="rgba(255,255,255,.12)"/>
-      <circle cx="79" cy="102" r="28" fill="rgba(255,255,255,.1)"/>
-      <path d="M50 383c63-69 124-102 191-102s129 33 189 103" fill="rgba(255,255,255,.08)"/>
-      <path d="M33 52c66 7 98 31 132 71" stroke="rgba(255,255,255,.12)" stroke-width="10" stroke-linecap="round"/>
-      <g>
-        <path d="M110 460c16-76 63-124 131-124 66 0 114 48 129 124" fill="${jerseyShadow}"/>
-        <path d="M89 480c18-92 74-146 151-146 76 0 132 54 150 146" fill="${jersey}"/>
-        <path d="M140 480c10-61 46-101 100-101s90 40 100 101" fill="rgba(255,255,255,.08)"/>
-        ${collar}
-        <text x="240" y="451" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="64" font-weight="800" fill="rgba(255,255,255,.24)">${jerseyNumber}</text>
-      </g>
-      <g>
-        <ellipse cx="240" cy="214" rx="${faceW/2 + 6}" ry="${faceH/2 + 14}" fill="rgba(0,0,0,.08)"/>
-        <ellipse cx="160" cy="258" rx="${ear}" ry="24" fill="${skin}"/>
-        <ellipse cx="320" cy="258" rx="${ear}" ry="24" fill="${skin}"/>
-        <path d="M${240-faceW/2} 201c8-36 48-61 101-61 54 0 93 25 102 61v74c0 54-42 101-102 101s-101-47-101-101Z" transform="translate(${-101+240},0)" fill="url(#faceGlow)" opacity="0"/>
-        <path d="M${240-faceW/2} 178c0-40 46-70 100-70s100 30 100 70v90c0 60-39 108-100 108s-100-48-100-108Z" fill="url(#faceGlow)"/>
-        <path d="M${240-faceW/2+18} 338c28 ${14+jaw} 74 ${14+jaw} 104 0" stroke="${mixHex(skin,'#8d5d43',0.35)}" stroke-width="3" opacity=".35" fill="none"/>
-        <ellipse cx="200" cy="275" rx="18" ry="9" fill="${cheeks}" opacity=".18"/>
-        <ellipse cx="280" cy="275" rx="18" ry="9" fill="${cheeks}" opacity=".18"/>
-        ${hairPath}
-        ${sideburns}
-        <path d="M183 210c17-8 35-8 53-3" stroke="${brow}" stroke-width="8" stroke-linecap="round" transform="rotate(${-8+eyeTilt/2} 210 210)"/>
-        <path d="M244 207c17-7 35-7 53 4" stroke="${brow}" stroke-width="8" stroke-linecap="round" transform="rotate(${8+eyeTilt/2} 270 210)"/>
-        <ellipse cx="202" cy="237" rx="22" ry="13" fill="${eyeWhite}"/>
-        <ellipse cx="278" cy="237" rx="22" ry="13" fill="${eyeWhite}"/>
-        <ellipse cx="202" cy="237" rx="8" ry="8" fill="${pupils}"/>
-        <ellipse cx="278" cy="237" rx="8" ry="8" fill="${pupils}"/>
-        <circle cx="205" cy="234" r="2.2" fill="rgba(255,255,255,.75)"/>
-        <circle cx="281" cy="234" r="2.2" fill="rgba(255,255,255,.75)"/>
-        <path d="M240 246c-${noseW/2} 18 -${noseW/2} 41 0 56" stroke="${under}" stroke-width="2.6" stroke-linecap="round" fill="none" opacity=".5"/>
-        <path d="M229 302c8 4 15 4 22 0" stroke="${under}" stroke-width="2" stroke-linecap="round" opacity=".32" fill="none"/>
-        <path d="M${240-mouthW/2} 316c${mouthW/3} ${smile} ${mouthW*2/3} ${smile} ${mouthW} 0" stroke="${mouthCol}" stroke-width="4" stroke-linecap="round" fill="none"/>
-        <path d="M${240-mouthW/2+4} 318c${mouthW/3} ${Math.max(2, smile/2)} ${mouthW*2/3} ${Math.max(2, smile/2)} ${mouthW-8} 0" stroke="rgba(255,255,255,.18)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
-        ${wrinkles}
-        ${underEyes}
-        ${facialHair}
-        ${accessory}
-        ${mole ? `<circle cx="${mole.x}" cy="${mole.y}" r="2.2" fill="rgba(80,40,20,.6)"/>` : ''}
-      </g>
-      <rect x="0" y="0" width="480" height="480" rx="60" fill="url(#shine)" opacity=".06"/>
-      <text x="36" y="52" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="700" fill="rgba(255,255,255,.58)">${stage === 'young' ? '신예' : stage === 'rookie' ? '루키' : stage === 'prime' ? '전성기' : stage === 'veteran' ? '베테랑' : '시니어'}</text>
-    </svg>`;
-    return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    const stage = playerStage(S.age || 16);
+    let seed = Number(S.look?.profileSeed);
+    if (!Number.isFinite(seed) || seed <= 0) {
+      seed = 0;
+      for (const ch of `${S.name || 'player'}|${S.num || 0}`) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;
+    }
+    // Keep the same face set throughout a career, including after loading.
+    return seed % 2 === 0 ? `images/player/${stage}.webp` : `images/player/real/${stage}.webp`;
   }
   function photo(id, night) {
-    if (id === 'player') return `<img src="${playerPortraitSrc()}" alt="${G()?.age || 16}세 야구 선수 프로필" decoding="async">`;
+    if (id === 'player') return `<img src="${playerPortraitSrc()}" alt="${G()?.age || 16}세 야구 선수 프로필" decoding="async" onerror="this.onerror=null;this.src='images/player/${playerStage(G()?.age || 16)}.webp'">`;
     const sfx = publicMode() ? '' : night === 'date' ? '_date' : night ? '_night' : '';
     return sfx ? `<img src="images/${id}${sfx}.jpg" alt="" onerror="this.onerror=null;this.src='images/${id}.jpg'">` : `<img src="images/${id}.jpg" alt="" onerror="this.remove()">`;
   }
