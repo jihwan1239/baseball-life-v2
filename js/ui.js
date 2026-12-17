@@ -224,7 +224,7 @@ const UI = (() => {
       <div class="own-grid"><div class="own-it">${assetPhoto(h.id, h.name)}<b>${h.name}</b></div><div class="own-it">${c ? assetPhoto(c.id, c.name) : '<div class="own-empty">차 없음</div>'}<b>${c ? c.name : '뚜벅이'}</b></div></div></div>`;
   }
   const momentKinds=['school','draft','debut','homer','win','injury','comeback','family','contract','trophy','award','rival','national','retire','game'];
-  function momentImage(kind){return `<img class="career-art" src="images/career/${momentKinds.includes(kind)?kind:'game'}.svg" alt="가상 야구 일러스트">`;}
+  function momentImage(kind){return `<img class="career-art" src="images/career/${momentKinds.includes(kind)?kind:'game'}.webp" alt="가상 야구 커리어 사진">`;}
   function albumCard(){const L=Game.careerLife();return `<div class="card"><div class="card-t"><h3>인생 앨범</h3><small>${L.album.length}장</small></div><div class="career-album">${L.album.map(x=>`<div>${momentImage(x.kind)}<b>${esc(x.text)}</b><small>${esc(x.date)} · ${x.age}세</small></div>`).join('')||'<p class="muted">새로운 순간을 기록해 보세요.</p>'}</div></div>`;}
   function journeyCard(){const L=Game.careerLife(), R=L.rival;return `<div class="card"><div class="card-t"><h3>${esc(Game.chapter())}</h3><small>${G().flags.faUnsigned?'FA 미계약':'커리어'}</small></div><div class="kv"><span>동세대 라이벌 · ${esc(R.name)}</span><b>${R.strength} OVR${R.team?' · '+esc(Game.teamInfo(R.team).name):''}</b></div><div class="kv"><span>선수 특성</span><b>${esc(L.traits.join(' · ')||'아직 없음')}</b></div><div class="kv"><span>대표팀 참가 (가상)</span><b>${L.national.length}회</b></div></div>`;}
   function newsList(list) {
