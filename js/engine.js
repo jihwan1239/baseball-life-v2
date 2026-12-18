@@ -1316,42 +1316,42 @@ const Game = (() => {
   const ROSTER_KEY = 'baseballLife.roster';
   // Small historical, illustrative name sample; not a current or complete roster.
   const SAMPLE_ROSTER = `[LG]
-P: 임찬규(1992)
-B: 문보경(2000)
+SP: 임찬규(1992)
+3B: 문보경(2000)
 [OB]
-P: 최승용(2001)
-B: 양의지(1987)
+SP: 최승용(2001)
+C: 양의지(1987)
 [SSG]
-P: 김광현(1988)
-B: 박성한(1998)
+SP: 김광현(1988)
+SS: 박성한(1998)
 [KW]
-B: 이주형(2001)
+CF: 이주형(2001)
 [KT]
-P: 소형준(2001)
-B: 장성우(1990)
+SP: 소형준(2001)
+C: 장성우(1990)
 [SS]
-P: 원태인(2000)
-B: 구자욱(1993)
+SP: 원태인(2000)
+LF: 구자욱(1993)
 [HH]
-B: 노시환(2000)
+3B: 노시환(2000)
 [LT]
-P: 박세웅(1995)
-B: 윤동희(2003)
+SP: 박세웅(1995)
+RF: 윤동희(2003)
 [HT]
-B: 김도영(2003)
+3B: 김도영(2003)
 [NC]
-B: 김주원(2002)
+SS: 김주원(2002)
 [NYY]
-B: Aaron Judge(1992)
+RF: Aaron Judge(1992)
 [LAD]
-P: Yoshinobu Yamamoto(1998)
-B: Shohei Ohtani(1994)
+SP: Yoshinobu Yamamoto(1998)
+DH: Shohei Ohtani(1994)
 [PIT]
-P: Paul Skenes(2002)
+SP: Paul Skenes(2002)
 [DET]
-P: Tarik Skubal(1996)
+SP: Tarik Skubal(1996)
 [SEA]
-B: Cal Raleigh(1996)`;
+C: Cal Raleigh(1996)`;
 
   let RO = null;
   function teamIdOf(label) {
@@ -1363,6 +1363,8 @@ B: Cal Raleigh(1996)`;
     const part = all.find((t) => t.name.replace(/\s+/g, '').toLowerCase().includes(l) || l.includes(t.name.replace(/\s+/g, '').toLowerCase()));
     return part ? part.id : null;
   }
+  // Explicit primary positions. Legacy P/B lines remain valid.
+  const ROSTER_POS=Object.freeze({P:'P',투수:'P',B:'B',타자:'B',야수:'B',SP:'SP',선발:'SP',선발투수:'SP',RP:'RP',중계:'RP',중계투수:'RP',구원:'RP',구원투수:'RP',불펜:'RP',CL:'CL',CP:'CL',마무리:'CL',마무리투수:'CL',C:'C',포수:'C','1B':'1B','1루수':'1B','2B':'2B','2루수':'2B','3B':'3B','3루수':'3B',SS:'SS',유격수:'SS',LF:'LF',좌익수:'LF',CF:'CF',중견수:'CF',RF:'RF',우익수:'RF',DH:'DH',지명타자:'DH'});
   function parseRoster(txt) {
     const map = {}, bad = [], seen=new Map();
     let cur = null;
@@ -1370,15 +1372,16 @@ B: Cal Raleigh(1996)`;
       const l = line.trim();
       if (!l || l.startsWith('//')) return;
       let m = l.match(/^\[(.+)\]$/) || l.match(/^#+\s*(.+)$/);
-      if (m) { cur = teamIdOf(m[1]); if (!cur) bad.push(m[1].trim()); else map[cur] = map[cur] || { P: [], B: [] }; return; }
-      m = l.match(/^(투수|타자|야수|P|B)\s*[:：]\s*(.+)$/i);
-      if (!m || !cur) {bad.push(l.slice(0,80));return;}
-      const type = /^(투수|p)$/i.test(m[1]) ? 'P' : 'B';
+      if (m) { cur = teamIdOf(m[1]); if (!cur || !KBO_TEAMS.concat(MLB_TEAMS).some(t=>t.id===cur)) {bad.push(m[1].trim());cur=null;} else map[cur] = map[cur] || { P: [], B: [] }; return; }
+      m = l.match(/^([^:：]+)\s*[:：]\s*(.+)$/);
+      const pos=m&&ROSTER_POS[m[1].trim().toUpperCase()];
+      if (!m || !cur || !pos || !Object.hasOwn(ROSTER_POS,m[1].trim().toUpperCase())) {bad.push(l.slice(0,80));return;}
+      const type = ['P','SP','RP','CL'].includes(pos) ? 'P' : 'B';
       m[2].split(/[,，、]/).forEach((x) => {
         const v = x.trim();
         if (!v) return;
         const mm = v.match(/^(.+?)\s*\((\d{4})\)$/);
-        const entry=mm?{n:mm[1].trim(),by:+mm[2]}:{n:v};const key=entry.n.toLowerCase().replace(/\s+/g,'');if(!key||entry.n.length>80||/[<>]/.test(entry.n)||(entry.by!=null&&(entry.by<1900||entry.by>2027))){bad.push(v.slice(0,80));return;}const births=seen.get(key)||[];if(births.some(b=>b==null||entry.by==null||b===entry.by))return;births.push(entry.by);seen.set(key,births);map[cur][type].push(entry);
+        const entry=mm?{n:mm[1].trim(),by:+mm[2]}:{n:v};if(pos!=='P'&&pos!=='B')entry.pos=pos;const key=entry.n.toLowerCase().replace(/\s+/g,'');if(!key||entry.n.length>80||/[<>]/.test(entry.n)||(entry.by!=null&&(entry.by<1900||entry.by>2027))){bad.push(v.slice(0,80));return;}const births=seen.get(key)||[];if(births.some(b=>b==null||entry.by==null||b===entry.by))return;births.push(entry.by);seen.set(key,births);map[cur][type].push(entry);
       });
     });
     return { map, bad };
@@ -1387,9 +1390,9 @@ B: Cal Raleigh(1996)`;
   function loadRoster() { RO = parseRoster(rosterText()).map; return RO; }
   function rosterStats(map) {
     const teams = Object.keys(map).length;
-    let players = 0;
-    Object.values(map).forEach((t) => (players += t.P.length + t.B.length));
-    return { teams, players };
+    let players = 0, positioned=0;
+    Object.values(map).forEach((t) => {const a=t.P.concat(t.B);players+=a.length;positioned+=a.filter(p=>p.pos).length;});
+    return { teams, players, positioned };
   }
   function setRoster(txt) {
     const r = parseRoster(txt);
@@ -3562,11 +3565,28 @@ B: Cal Raleigh(1996)`;
   }
   function npcBindLabels(L){bindRosterIdentities(L);}
   function bindRosterIdentities(L){
-    const ro=RO||loadRoster(),key=p=>String(p).trim().toLowerCase().replace(/\s+/g,''), known=[...L.players,...(L.retired||[]),...(L.archive||[])].filter(n=>n.realName),used=new Map();for(const n of known){const k=key(n.realName);used.set(k,[...(used.get(k)||[]),n.realBirth??null]);}
-    for(const [team,group] of Object.entries(ro))for(const type of ['B','P']){
-      const free=L.players.filter(n=>n.originTeam===team&&n.originSlot!=null&&!n.realName&&!n.transfers?.length&&(type==='B'?n.role==='B':n.role!=='B')).sort((a,b)=>a.originSlot-b.originSlot);
-      for(const p of group[type]){const birth=Number.isInteger(p.by)?p.by:null,k=key(p.n);if((used.get(k)||[]).some(b=>b==null||birth==null||b===birth)||!free.length||!p.n||p.n.length>80||/[<>]/.test(p.n))continue;const n=free.shift();n.realName=p.n;n.realBirth=birth;used.set(k,[...(used.get(k)||[]),birth]);}
+    const ro=RO||loadRoster(),key=p=>String(p).trim().toLowerCase().replace(/\s+/g,''), known=[...L.players,...(L.retired||[]),...(L.archive||[])].filter(n=>n.realName);
+    const used=new Map();for(const n of known){const k=key(n.realName);used.set(k,[...(used.get(k)||[]),n]);}
+    const isInitial=L.ecoV!==1;
+    const compatible=(n,t)=>t==='B'?n.role==='B':n.role!=='B';
+    const setPosition=(n,p)=>{if(p.pos){n.position=p.pos;n.role=Object.hasOwn(FPOS,p.pos)?'B':p.pos;}};
+    const bind=(n,p)=>{n.realName=p.n;n.realBirth=Number.isInteger(p.by)?p.by:null;setPosition(n,p);if(isInitial&&n.realBirth){const age=L.year-n.realBirth;if(age>=16&&age<=50)n.age=age;}used.set(key(p.n),[...(used.get(key(p.n))||[]),n]);};
+    // First update explicitly identified existing players without changing club, ID or career records.
+    for(const group of Object.values(ro))for(const type of ['B','P'])for(const p of group[type]){
+      if(!p.pos)continue;
+      const matches=(used.get(key(p.n))||[]).filter(n=>p.by==null||n.realBirth==null||n.realBirth===p.by);
+      if(matches.length===1&&L.players.includes(matches[0])&&compatible(matches[0],type))setPosition(matches[0],p);
     }
+    for(const [team,group] of Object.entries(ro))for(const type of ['B','P']){
+      const free=L.players.filter(n=>n.originTeam===team&&n.originSlot!=null&&!n.realName&&!n.transfers?.length&&compatible(n,type)).sort((a,b)=>a.originSlot-b.originSlot);
+      const todo=group[type].filter(p=>!(used.get(key(p.n))||[]).some(n=>n.realBirth==null||p.by==null||n.realBirth===p.by));
+      const remaining=[];
+      // Reserve matching slots first. Explicit entries can use a compatible unused slot via reassignment.
+      for(const p of todo){if(!p.pos){remaining.push(p);continue;}const index=free.findIndex(n=>n.position===p.pos);if(index<0){remaining.push(p);continue;}bind(free.splice(index,1)[0],p);}
+      remaining.sort((a,b)=>Number(!!b.pos)-Number(!!a.pos));
+      for(const p of remaining){if(!free.length)break;bind(free.shift(),p);}
+    }
+    npcCache=null;
   }
   function npcQuality(L,team){
     const a=L.players.filter(n=>n.team===team&&!n.military),top=(ns,k)=>ns.sort((x,y)=>y.skill-x.skill).slice(0,k);
@@ -3671,7 +3691,7 @@ B: Cal Raleigh(1996)`;
       L.nextId=0;L.retired=[];L.seed=Number.isInteger(S.look?.profileSeed)&&S.look.profileSeed>0&&S.look.profileSeed<=2147483648?S.look.profileSeed:hashSeed(`${S.name}|${S.num}|${S.school}`);
       for(const n of L.players){const slot=Number(n.id.split('-').pop());n.originTeam=n.team;n.originSlot=slot;n.position=NPC_SLOT_POS[slot]||(n.role==='B'?'DH':n.role);n.joinYear=Math.max(2026,L.year-1);n.realName=null;n.realBirth=null;n.transfers=[];}
       const existing=new Set(L.players.map(n=>n.id));for(const t of KBO_TEAMS){for(let i=0;i<32;i++)if(!existing.has(t.id+'-'+i))L.players.push(npcNew(L,t.id,i,L.year));}
-      L.baseline=Object.fromEntries(KBO_TEAMS.map(t=>[t.id,npcQuality(L,t.id)]));L.rosterV1=1;npcBindLabels(L);
+      L.rosterV1=1;npcBindLabels(L);L.baseline=Object.fromEntries(KBO_TEAMS.map(t=>[t.id,npcQuality(L,t.id)]));
     }
     npcCareerInit(L,'KBO');
     if(L.milV!==1){for(const n of L.players)npcDuty(n,'KBO');L.milV=1;}
