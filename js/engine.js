@@ -6,6 +6,14 @@ const Game = (() => {
   let activeSlot=0;
   let S = null;
 
+  // Career-scoped difficulty; legacy numeric diff remains untouched for direct play.
+  const DIFFICULTIES=Object.freeze({
+    story:Object.freeze({name:'스토리',growth:1.25,competition:-4,draft:4,injury:.70,market:1.15,performance:1.025}),
+    normal:Object.freeze({name:'노멀',growth:1,competition:0,draft:0,injury:1,market:1,performance:1}),
+    realism:Object.freeze({name:'리얼리즘',growth:.85,competition:3,draft:-3,injury:1.15,market:.90,performance:.955}),
+    hardcore:Object.freeze({name:'하드코어',growth:.70,competition:6,draft:-6,injury:1.30,market:.80,performance:.91})
+  });
+  const difficulty=()=>DIFFICULTIES[S?.settings?.careerDifficulty]||DIFFICULTIES.normal;
   // ---------- 유틸 ----------
   const rnd = (a, b) => a + Math.random() * (b - a);
   const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -106,7 +114,7 @@ const Game = (() => {
     let m = 1 - Math.max(0, S.fat - 55) / 220;
     m *= 0.96 + S.mental / 1250;
     const q=strategyState();
-    return m * clamp(1+(q.prep-6)*.004+q.form*.004-Math.max(0,q.strain-25)*.0016,.86,1.065);
+    return m * difficulty().performance * clamp(1+(q.prep-6)*.004+q.form*.004-Math.max(0,q.strain-25)*.0016,.86,1.065);
   }
   function effBat() {
     const m = perfMult(), b = S.bat;
@@ -400,7 +408,7 @@ const Game = (() => {
       hs: { tourn: null, scoutK: 5, scoutM: 0, draftDone: false, path: null },
       teams: {}, teamRec: { w: 0, l: 0 }, rot: 0, recent: [],
       post: null, contactWeek: {}, lastDate: {}, hof: false, secret: {}, sus: 0,
-      settings: { diff: 1, sound: true, askKey: true },
+      settings: { diff: 1, careerDifficulty:Object.hasOwn(DIFFICULTIES,o.difficulty)?o.difficulty:"normal", sound: true, askKey: true },
       stats: { weeks: 0 },
     };
     S.hs.tourn = null;
@@ -421,7 +429,7 @@ const Game = (() => {
   function captureNameModes(){if(S)S.settings.nameModes={teams:nameMode('teams'),players:nameMode('players')};}
   function applySlotNames(){if(S?.settings?.nameModes){for(const k of ['teams','players'])setNameMode(k,S.settings.nameModes[k]);}}
   function save(){if(!S)return false;try{captureNameModes();const x=readSlots();x.slots[activeSlot]=S;x.active=activeSlot;return writeSlots(x);}catch(e){saveNotice(false);return false;}}
-  function slotList(){try{const x=readSlots();return x.slots.map((v,i)=>({i,active:i===(S?activeSlot:x.active),name:v?.name,age:v?.age,year:v?.year,phase:v?.phase,occupied:!!v}));}catch(e){saveNotice(false);return [];}}
+  function slotList(){try{const x=readSlots();return x.slots.map((v,i)=>({i,active:i===(S?activeSlot:x.active),name:v?.name,age:v?.age,year:v?.year,phase:v?.phase,difficulty:v?.settings?.careerDifficulty||"normal",occupied:!!v}));}catch(e){saveNotice(false);return [];}}
   function selectSlot(i){if(!Number.isInteger(i)||i<0||i>=SLOT_COUNT)return false;if(S&&!save())return false;try{const x=readSlots(),old=S,oldIndex=activeSlot;let candidate=x.slots[i];if(candidate){const check=inspectBackup(JSON.stringify(candidate));if(!check.ok)return false;try{S=candidate;migrateSave();candidate=S;}catch(e){return false;}finally{S=old;}}x.slots[i]=candidate;x.active=i;if(!writeSlots(x))return false;activeSlot=i;S=candidate;applySlotNames();npcCache=null;return true;}catch(e){saveNotice(false);return false;}}
   function slotBackup(i){if(S&&i===activeSlot){captureNameModes();return JSON.stringify(S);}try{const v=readSlots().slots[i];return v?JSON.stringify(v):null;}catch(e){return null;}}
   function allBackup(){try{const x=readSlots();if(S){captureNameModes();x.slots[activeSlot]=S;x.active=activeSlot;}return JSON.stringify(x);}catch(e){return null;}}
@@ -449,6 +457,8 @@ const Game = (() => {
       need(fields(x,['pot','fat','mental','fame','money','service','mlbService','levelWeeks','topWeeks','injury','injCount','rot'])&&fields(x.bat,['con','pow','eye','spd','def','arm'])&&fields(x.pit,['vel','ctl','stf','sta'])&&fields(x.caps,['con','pow','eye','spd','def','arm','vel','ctl','stf','sta'])&&obj(x.pit.pitches)&&Object.entries(x.pit.pitches).every(([k,v])=>(k==='FF'||PITCH_ORDER.includes(k))&&num(v)&&v>=1&&v<=7)&&x.pit.pitches.FF,'선수 능력치 또는 구종 데이터가 잘못되었습니다.');
       need(stats(x.st)&&Array.isArray(x.career)&&x.career.every(c=>obj(c)&&int(c.year,2027,2200)&&stats(c.st)&&(!('war'in c)||num(c.war)))&&strs(x.awards)&&strs(x.trophies)&&Array.isArray(x.log)&&x.log.every(l=>obj(l)&&typeof l.d==='string'&&typeof l.t==='string'),'경기 기록이 잘못되었습니다.');
       need(['rel','flags','hs','teams','teamRec','contactWeek','lastDate','settings','stats'].every(k=>obj(x[k]))&&int(x.stats.weeks,0,20000)&&Array.isArray(x.recent),'게임 상태 정보가 누락되었습니다.');
+      if(Object.hasOwn(x,'snsV1')){const a=x.snsV1;const txt=(v,n)=>typeof v==='string'&&v.length>0&&v.length<=n;const eventKey=v=>typeof v==='string'&&/^e[0-9]{1,10}$/.test(v);need(obj(a)&&a.version===1&&typeof a.active==='boolean'&&int(a.followers,0,5000000)&&int(a.approval,0,100)&&int(a.lastPost,-1,x.stats.weeks)&&int(a.lastReply,-1,x.stats.weeks)&&int(a.lastTick,-1,x.stats.weeks)&&int(a.nextId,1,20002)&&Array.isArray(a.used)&&a.used.length<=20001&&a.used.every(eventKey)&&new Set(a.used).size===a.used.length&&Array.isArray(a.posts)&&a.posts.length<=100,'SNS 저장 형식 오류');need(a.posts.every((p,i)=>obj(p)&&int(p.id,1,a.nextId-1)&&(!i||p.id<a.posts[i-1].id&&p.week<a.posts[i-1].week)&&int(p.week,0,x.stats.weeks)&&txt(p.date,60)&&Object.hasOwn(SNS_KINDS,p.kind)&&(p.source===null||eventKey(p.source)&&a.used.includes(p.source))&&txt(p.text,280)&&(p.image===null||SNS_IMAGES.includes(p.image))&&int(p.likes,0,5000000)&&int(p.count,0,5000000)&&int(p.critic,0,p.count)&&Array.isArray(p.comments)&&p.comments.length<=6&&p.comments.length<=p.count&&p.comments.every(c=>obj(c)&&txt(c.user,50)&&txt(c.text,280)&&typeof c.negative==='boolean'&&int(c.likes,0,5000000))&&(p.response===null||Object.hasOwn(SNS_REPLIES,p.response))),'SNS 게시물 데이터 오류');need(a.active?(a.posts.length>0&&a.lastPost===a.posts[0].week&&a.nextId===a.posts[0].id+1):(!a.posts.length&&!a.used.length&&a.lastPost===-1&&a.nextId===1),'SNS 기록 불일치');}
+      if(Object.hasOwn(x.settings,'careerDifficulty'))need(typeof x.settings.careerDifficulty==='string'&&Object.hasOwn(DIFFICULTIES,x.settings.careerDifficulty),'난이도 설정 오류');
       if(x.settings.nameModes!=null)need(obj(x.settings.nameModes)&&['teams','players'].every(k=>['real','fiction'].includes(x.settings.nameModes[k])),'명칭 설정 오류');
       if(x.settings.autoPlay!=null){const a=x.settings.autoPlay;need(obj(a)&&['4','12','season','event'].includes(a.period)&&['balanced','weakness','manager','condition','competition'].includes(a.strategy)&&Array.isArray(a.stops)&&a.stops.length<=5&&new Set(a.stops).size===a.stops.length&&a.stops.every(k=>['injury','demotion','slump','key','recovery'].includes(k)),'자동 진행 설정이 잘못되었습니다.');}
       if(x.weekReportsV1!=null){
@@ -459,7 +469,10 @@ const Game = (() => {
         const period=p=>obj(p)&&txt(p.name)&&['team','#868e96','#12b886','#7048e8','#e5484d','#f08c00','#339af0'].includes(p.color);
         need(Array.isArray(x.weekReportsV1)&&x.weekReportsV1.length<=4&&x.weekReportsV1.every((e,i)=>obj(e)&&int(e.seq,1,x.stats.weeks)&&(!i||e.seq<x.weekReportsV1[i-1].seq)&&obj(e.report)&&txt(e.report.title)&&stats(e.report.week)&&period(e.report.period)&&Array.isArray(e.report.games)&&e.report.games.length<=30&&e.report.games.every(game)&&Array.isArray(e.report.series)&&e.report.series.length<=20&&e.report.series.every(v=>obj(v)&&txt(v.opp)&&txt(v.when)&&txt(v.tag)&&typeof v.home==='boolean'&&int(v.w,0,30)&&int(v.l,0,30))&&['gains','lines','events'].every(k=>strs2(e.report[k]))&&Array.isArray(e.report.reportNews)&&e.report.reportNews.length<=100&&e.report.reportNews.every(article)&&Array.isArray(e.report.reportNotices)&&e.report.reportNotices.length<=100&&e.report.reportNotices.every(notice)&&e.report.anim==null&&e.report.tally==null&&e.report.dateLine==null),'최근 주간 결과 데이터가 잘못되었습니다.');
       }
-      need(Array.isArray(x.pending)&&x.pending.every(e=>obj(e)&&['allstar','breakup','campPlan','choice','draft','draftWait','draftReveal','fa','faDeclare','forcedRetire','herCall','militaryChoice','sponsorOffer','extensionOffer','indyAsk','indyEnd','invest','love','meet','msg','nego','obsCrisis','obsStart','obsess','optout','parents','path','posting','retireAsk','trade','traded','tryout','undrafted','unidraft','wedding'].includes(e.type)&&obj(e.data)),'대기 이벤트가 잘못되었습니다.');
+      need(Array.isArray(x.pending)&&x.pending.every(e=>obj(e)&&['allstar','breakup','campPlan','choice','story','draft','draftWait','draftReveal','fa','faDeclare','forcedRetire','herCall','militaryChoice','sponsorOffer','extensionOffer','indyAsk','indyEnd','invest','love','meet','msg','nego','obsCrisis','obsStart','obsess','optout','parents','path','posting','retireAsk','trade','traded','tryout','undrafted','unidraft','wedding'].includes(e.type)&&obj(e.data)),'대기 이벤트가 잘못되었습니다.');
+      need(storyValidate(x),'연속 스토리 데이터가 잘못되었습니다.');
+      need(endingValidate(x),'커리어 엔딩 데이터가 잘못되었습니다.');
+      need(afterValidate(x),'은퇴 이후 커리어 데이터가 잘못되었습니다.');
       // Draft-day progress is persisted in the pending event; older saves need no migration.
       if(x.hs.draftWatch!=null){const w=x.hs.draftWatch;need(obj(w)&&int(w.year,2027,x.year)&&typeof w.outlook==='string'&&['상위 라운드 거론','중·하위 라운드 경쟁','지명 경계선','평가 엇갈림'].includes(w.outlook),'드래프트 대기 정보가 잘못되었습니다.');}
       const dr=x.pending.filter(e=>e.type==='draftReveal'),dw=x.pending.filter(e=>e.type==='draftWait');
@@ -537,7 +550,7 @@ const Game = (() => {
     S=candidate;applySlotNames();saveNotice(true);return {ok:true};
   }
   function restoreToSlot(raw,i){if(!Number.isInteger(i)||i<0||i>=SLOT_COUNT)return {ok:false,error:'슬롯 오류'};const r=inspectBackup(raw);if(!r.ok)return r;const old=S;let candidate;try{S=JSON.parse(raw.replace(/^\uFEFF/,''));migrateSave();candidate=S;}catch(e){return {ok:false,error:'저장 호환 처리 실패'};}finally{S=old;}try{const x=readSlots();if(S&&activeSlot!==i){captureNameModes();x.slots[activeSlot]=S;}x.slots[i]=candidate;x.active=i;if(!writeSlots(x))return {ok:false,error:'저장 공간 또는 권한 오류'};S=candidate;activeSlot=i;applySlotNames();npcCache=null;return {ok:true};}catch(e){return {ok:false,error:'저장 실패'};}}
-  function migrateSave(){ militaryState(); brandState(); if (!S.chart) newChart(); if (!S.fpos) S.fpos = 'RF'; if (S.trust == null) S.trust = 50; if (!S.secret) S.secret = {}; if (S.sus == null) S.sus = 0; if (!S.obsess) S.obsess = {}; if (!S.look) S.look = {}; if (!S.look.profileSeed) S.look.profileSeed = hashSeed([S.name, S.num, S.age, S.school, S.year].join('|')); if (!S.lifeV2) { careerLife(); S.news=(S.news||[]).map(n=>({...n,m:'이전 버전 · 가상 뉴스'})); } if(!S.look.skin)S.look.skin="#f0c8a8"; if(!S.look.hair)S.look.hair="#1e1612"; if(S.settings.askKey==null)S.settings.askKey=true; strategyState(); if(S.phase==='KBO'||S.faV2)faState(); if(S.phase==='KBO'||S.lifeV2?.leagues?.KBO)npcKbo(); if(S.phase==='MLB'||S.lifeV2?.leagues?.MLB)npcMlb(); if(S.lifeV2?.leagues?.KBO)npcBindLabels(S.lifeV2.leagues.KBO);if(S.lifeV2?.leagues?.MLB)npcBindMlbLabels(S.lifeV2.leagues.MLB); if(S.faV2?.market){for(const e of S.pending)if(e.type==='fa'&&e.data.marketV2)e.data.offers=S.faV2.market.offers;} }
+  function migrateSave(){ if(!Object.hasOwn(S.settings,"careerDifficulty"))S.settings.careerDifficulty="normal"; militaryState(); brandState(); if (!S.chart) newChart(); if (!S.fpos) S.fpos = 'RF'; if (S.trust == null) S.trust = 50; if (!S.secret) S.secret = {}; if (S.sus == null) S.sus = 0; if (!S.obsess) S.obsess = {}; if (!S.look) S.look = {}; if (!S.look.profileSeed) S.look.profileSeed = hashSeed([S.name, S.num, S.age, S.school, S.year].join('|')); if (!S.lifeV2) { careerLife(); S.news=(S.news||[]).map(n=>({...n,m:'이전 버전 · 가상 뉴스'})); } if(!S.look.skin)S.look.skin="#f0c8a8"; if(!S.look.hair)S.look.hair="#1e1612"; if(S.settings.askKey==null)S.settings.askKey=true; strategyState(); if(S.phase==='KBO'||S.faV2)faState(); if(S.phase==='KBO'||S.lifeV2?.leagues?.KBO)npcKbo(); if(S.phase==='MLB'||S.lifeV2?.leagues?.MLB)npcMlb(); if(S.lifeV2?.leagues?.KBO)npcBindLabels(S.lifeV2.leagues.KBO);if(S.lifeV2?.leagues?.MLB)npcBindMlbLabels(S.lifeV2.leagues.MLB); if(S.faV2?.market){for(const e of S.pending)if(e.type==='fa'&&e.data.marketV2)e.data.offers=S.faV2.market.offers;} if(S.phase==='RETIRED'&&!S.endingV1)S.endingV1=captureEnding(); }
   function load(){try{const x=readSlots();return selectSlot(x.active)?S:null;}catch(e){saveNotice(false);return null;}}
   function hasSave(){return slotList().some(v=>v.occupied);}
   function wipe(){return deleteSlot(activeSlot);}
@@ -624,7 +637,7 @@ const Game = (() => {
     const recovery=q.strain>=35||S.fat>=52||S.injury>0;
     const recommended=recovery?'rest':!S.flags.faUnsigned&&(q.form< -2||q.strain>=24)?'video':'train';
     const perf=clamp(1+(q.prep-6)*.004+q.form*.004-Math.max(0,q.strain-25)*.0016,.86,1.065);
-    return {manager:manager.name,desc:manager.desc,fav,recommended,pro,major,targetBat,targetPit,batScore,pitScore,batRival:batDepth?.player?{id:batDepth.player.id,name:npcDisplayName(batDepth.player),skill:batDepth.player.skill,count:batDepth.count}:null,pitRival:pitDepth?.player?{id:pitDepth.player.id,name:npcDisplayName(pitDepth.player),skill:pitDepth.player.skill,count:pitDepth.count}:null,bonus,perf,strain:q.strain,form:q.form,prep:q.prep,fit:q.fit,last:q.last,slump:q.strain>=45};
+    return {manager:manager.name,desc:manager.desc,fav,recommended,pro,major,targetBat:targetBat+(major?difficulty().competition:0),targetPit:targetPit+(major?difficulty().competition:0),batScore,pitScore,batRival:batDepth?.player?{id:batDepth.player.id,name:npcDisplayName(batDepth.player),skill:batDepth.player.skill,count:batDepth.count}:null,pitRival:pitDepth?.player?{id:pitDepth.player.id,name:npcDisplayName(pitDepth.player),skill:pitDepth.player.skill,count:pitDepth.count}:null,bonus,perf,strain:q.strain,form:q.form,prep:q.prep,fit:q.fit,last:q.last,slump:q.strain>=45};
   }
   function isPreferredTraining(id,manager=strategyContext().manager){ const t=TRAININGS.find(x=>x.id===id);return !!t&&(t.for==='B'?manager.bat:manager.pit).includes(id); }
   function strategyAction(act,sub,W){
@@ -785,7 +798,7 @@ const Game = (() => {
     m *= (hasStaff('analyst') ? 1.1 : 1) * (hasFac('gym') ? 1.06 : 1) * (hasFac('lab') ? 1.08 : 1);
     if (S.fat > 70) m *= 0.55; else if (S.fat > 50) m *= 0.82;
     m *= 0.9 + S.mental / 500;
-    m *= PERIOD_INFO[periodKey()].train;
+    m *= PERIOD_INFO[periodKey()].train * difficulty().growth;
     return m;
   }
   // v2.6.1: preferred practice includes a supervised core-skills circuit.
@@ -828,7 +841,7 @@ const Game = (() => {
     }
     preferredSupport(id,m,(k,g)=>{if(g>0)out.push(`연계 기본기: ${ATTR_NAME[k]} +${g}${k==='vel'?'km/h':''}`);});
     S.fat = clamp(S.fat + (lesson ? 18 : 13) + rnd(-2, 2), 0, 100);
-    if (S.fat > 78 && chance(0.09 * (hasStaff('nutri') ? 0.5 : 1))) out.push(injure(ri(1, 3)));
+    if (S.fat > 78 && chance(0.09 * difficulty().injury * (hasStaff('nutri') ? 0.5 : 1))) out.push(injure(ri(1, 3)));
     return out;
   }
   const ATTR_NAME = { con: '컨택', pow: '파워', eye: '선구안', spd: '주력', def: '수비', arm: '송구', vel: '구속', ctl: '제구', stf: '구위', sta: '스태미나' };
@@ -1547,6 +1560,7 @@ B: Cal Raleigh(1996)`;
   function finishWeek() {
     const before = new Set(S.news || []);
     const rep = finishWeekCore();
+    storyTick();
     rep.reportNews = Array.from(new Set([...(S.news || []).filter(n => !before.has(n)), ...(rep.news || [])]));
     rep.reportNotices = noticeInbox().slice(0, rep.notices || 0);
     const savedReport = JSON.parse(JSON.stringify({
@@ -1556,6 +1570,7 @@ B: Cal Raleigh(1996)`;
     }));
     // Historical summaries omit animation and private date scenes; live results are unchanged.
     S.weekReportsV1 = [{seq:S.stats.weeks, report:savedReport}, ...(S.weekReportsV1 || []).filter(x=>x.seq!==S.stats.weeks)].slice(0,4);
+    snsTick();
     rep.saved = save();
     return rep;
   }
@@ -1610,7 +1625,7 @@ B: Cal Raleigh(1996)`;
         if (isBatter() && weekStats.PA) { growAttr(pick(['con', 'eye', 'pow']), 0.12 * ageMult()); }
         if (isPitcher() && weekStats.PG) { growAttr(pick(['ctl', 'stf']), 0.12 * ageMult()); }
       }
-      if (S.fat > 82 && chance(0.06 * (hasStaff('nutri') ? 0.5 : 1))) rep.events.push(injure(ri(1, 4)));
+      if (S.fat > 82 && chance(0.06 * difficulty().injury * (hasStaff('nutri') ? 0.5 : 1))) rep.events.push(injure(ri(1, 4)));
     }
     // 자연 회복
     S.trust = clamp(S.trust + (50 - S.trust) * 0.02, 0, 100);
@@ -1972,6 +1987,7 @@ B: Cal Raleigh(1996)`;
     S.flags.proYear = S.week >= 36 ? S.year + 1 : S.year; S.flags.shingo = true; S.lvlSince = S.stats.weeks;
     S.fame = clamp(S.fame + 4, 0, 100); S.mental = clamp(S.mental + 15, 0, 100);
     addLog(`${teamInfo(teamId).name} 신고선수로 입단!`);
+    memoryMoment('contract',S.log[0].t);
     if (fromSchool) S.pending.push({ type: 'msg', data: { title: '육성선수 입단', icon: 'star', text: `${teamInfo(teamId).name} 육성선수 ${S.name}.\n연봉 3,300만원, 퓨처스(2군)에서 시작한다. 잘하면 1군에도 오를 수 있다.\n\n이제 성인이 되어 연애와 자산 메뉴가 열렸습니다.` } });
   }
   function graduate() {
@@ -2021,7 +2037,7 @@ B: Cal Raleigh(1996)`;
     if(S.phase==='KBO'&&S.flags.faUnsigned){ faTick(); if(w===c.retire&&S.age>=35&&!S.pending.some(e=>e.type==='retireAsk'))S.pending.push({type:'retireAsk',data:{}}); if(w===c.retire&&S.age>=42)S.pending.push({type:'forcedRetire',data:{}}); if(S.weddingWeek!==null&&S.stats.weeks>=S.weddingWeek){S.pending.push({type:'wedding',data:{}});S.weddingWeek=null;} heroineChecks();loveChecks();return; }
     // 승격/강등
     if (w > c.reg[0] && w <= c.reg[1] && w % 2 === 0) levelMoves();
-    if (S.phase === 'MLB' && w === c.reg[1] - 4 && S.level === 'AAA' && ovr() >= 60) promote('MLB', '9월 확장 로스터 콜업!');
+    if (S.phase === 'MLB' && w === c.reg[1] - 4 && S.level === 'AAA' && ovr() >= 60 + difficulty().competition) promote('MLB', '9월 확장 로스터 콜업!');
     // 올스타
     if (w === c.allstar && (S.level === 'KBO1' || S.level === 'MLB') && allstarPick()) {
       S.pending.push({ type: 'allstar', data: {} });
@@ -2046,7 +2062,7 @@ B: Cal Raleigh(1996)`;
   }
   function indyChecks(w) {
     const c = SEASON.INDY;
-    const o = ovr(), p = perfAvg();
+    const o = ovr() - Math.max(0,difficulty().competition), p = perfAvg();
     const inSeason = w > c.reg[0] && w <= c.reg[1];
     const recentTry = S.stats.weeks - (S.flags.tryWk || -99) < 8;
     // 육성선수는 프로의 가장 아래 단계라, 독립리그에서 꾸준히 잘하면 기회가 온다
@@ -2105,19 +2121,19 @@ B: Cal Raleigh(1996)`;
   function amateurMlbOffers() {
     const o=ovr(), m=clamp(S.hs.scoutM||0,0,100), pot=S.pot;
     if(o<54||m<18||pot<65)return [];
-    const quality=o+0.075*m+0.045*(pot-70);
+    const quality=o+0.075*m+0.045*(pot-70)+difficulty().draft;
     const probability=clamp((quality-54)*0.035,0.08,0.90);
     if(!chance(probability))return [];
     const elite=o>=72&&m>=65&&pot>=82;
     const cap=elite?1500000:o>=65&&m>=45?850000:o>=60?450000:200000;
     const base=45000+Math.pow(Math.max(0,quality-53),2)*1250;
     const n=elite?3:quality>=66?2:1;
-    return shuffle(MLB_TEAMS).slice(0,n).map(t=>({team:t.id,bonus:Math.round(clamp(base*rnd(.75,1.2),40000,cap)/5000)*5000}));
+    return shuffle(MLB_TEAMS).slice(0,n).map(t=>({team:t.id,bonus:Math.round(clamp(base*difficulty().market*rnd(.75,1.2),40000,cap)/5000)*5000}));
   }
-  function draftOutlook(){const q=ovr()+clamp(S.hs.scoutK||0,0,100)*.05-(S.phase==='UNI'?1.5:0);return q>=70?'상위 라운드 거론':q>=60?'중·하위 라운드 경쟁':q>=54?'지명 경계선':'평가 엇갈림';}
+  function draftOutlook(){const q=ovr()+difficulty().draft+clamp(S.hs.scoutK||0,0,100)*.05-(S.phase==='UNI'?1.5:0);return q>=70?'상위 라운드 거론':q>=60?'중·하위 라운드 경쟁':q>=54?'지명 경계선':'평가 엇갈림';}
   function beginDraftWatch(){S.hs.draftWatch={year:S.year,outlook:draftOutlook()};}
   function draftPick() {
-    const score = ovr() + S.hs.scoutK * 0.05 + (S.phase === 'UNI' ? -1.5 : 0) + rnd(-2.5, 2.5);
+    const score = ovr() + difficulty().draft + S.hs.scoutK * 0.05 + (S.phase === 'UNI' ? -1.5 : 0) + rnd(-2.5, 2.5);
     let better = 0;
     for (let i = 0; i < 110; i++) { const s = 74 - i * 0.17 + rnd(-2, 2); if (s > score) better++; }
     const pick_ = better + 1;
@@ -2143,14 +2159,14 @@ B: Cal Raleigh(1996)`;
       KBO_TEAMS.forEach((t) => { const x = S.teams[t.id]; x.w = 0; x.l = 0; x.str = clamp(x.str + rnd(-4, 4), 50, 70); });
       const o = ovr();
       const was = S.level;
-      S.level = o >= (isRookie() ? 61 : 55) ? 'KBO1' : 'KBO2';
+      S.level = o >= (isRookie() ? 61 : 55)+difficulty().competition ? 'KBO1' : 'KBO2';
       const msg = S.level === 'KBO1' ? `개막 엔트리 합류! ${roleLabel()}로 시즌을 시작한다.` : '퓨처스리그(2군)에서 시즌을 시작한다. 실력을 키워 1군에 올라가자!';
       addLog(msg);
       if (was !== S.level || S.year === S.flags.proYear) S.pending.push({ type: 'msg', data: { title: `${S.year} 시즌 개막`, icon: 'ball', text: msg } });
     } else {
       const o = ovr();
       let lv = S.level === 'MLB' ? 'MLB' : 'RK';
-      for (const k of ['RK', 'A', 'A+', 'AA', 'AAA']) if (o >= MILB_UP[k] + 2) lv = MILB_LADDER[MILB_LADDER.indexOf(k) + 1];
+      for (const k of ['RK', 'A', 'A+', 'AA', 'AAA']) if (o >= MILB_UP[k] + 2 + difficulty().competition) lv = MILB_LADDER[MILB_LADDER.indexOf(k) + 1];
       if (S.contract && S.contract.kind === 'mlb') lv = 'MLB';
       if (S.level === 'MLB' && o >= 61) lv = 'MLB';
       const prev = MILB_LADDER.indexOf(S.level);
@@ -2195,7 +2211,7 @@ B: Cal Raleigh(1996)`;
   }
   function levelMoves() {
     if (S.phase === 'INDY') return;
-    const o = ovr() + trustAdj() * 0.8, p = perfAvg();
+    const o = ovr() + trustAdj() * 0.8 - difficulty().competition, p = perfAvg();
     if (S.injury > 0) return;
     if (S.phase === 'KBO') {
       const rk = isRookie();
@@ -2374,7 +2390,7 @@ B: Cal Raleigh(1996)`;
   }
   function faOffer(t,m){const c=faTeamContext(t,m),ageF=S.age>=35?.48:S.age>=32?.72:1;
     const years=S.age>=36?1:S.age>=33?2:S.age>=30?3:4;
-    const desired=kboFaValue(ovr())*ageF*({1:.35,2:.55,3:.8,4:1}[years])*(.77+c.need/200)*(S.flags.agent?1.06:1);
+    const desired=kboFaValue(ovr())*difficulty().market*ageF*({1:.35,2:.55,3:.8,4:1}[years])*(.77+c.need/200)*(S.flags.agent?1.06:1);
     const budget=Math.max(33000000,c.room+1.5e9-c.cost*.35),maxTotal=Math.max(years*33000000,budget*years);
     const total=Math.max(years*33000000,Math.round(Math.min(desired,maxTotal)/1e7)*1e7);
     const bonus=Math.max(0,Math.min(total-years*33000000,Math.round(total*.32/1e7)*1e7));
@@ -2419,7 +2435,7 @@ B: Cal Raleigh(1996)`;
     f.count++;f.baseService=S.service;if(f.count===1)f.firstGrade=m.profile.grade;f.legacy=false;
     f.history.push({year:S.year,team:off.team,origin:m.origin,grade:m.profile.grade,years:off.years,total:foreign?off.aav*off.years*USD:off.total,bonus:foreign?0:off.bonus,option:(off.optAmt||0)*(foreign?USD:1),cash:paid,player:!!player,weeks:S.stats.weeks-m.started,free:m.free,compensation});f.history=f.history.slice(-30);
     f.market=null;S.flags.faUnsigned=false;delete S.flags.faNext;S.flags.postYear=null;
-    signFA(off);if(external){if(!foreign)S.flags.faTradeLock=S.stats.weeks+48;tradeApart();}
+    signFA(off);storyStart('contract',external?'move':'stay');if(external){if(!foreign)S.flags.faTradeLock=S.stats.weeks+48;tradeApart();}
     const text=S.log[0].t+(external&&!foreign&&!m.free?`\n원소속팀 보상: ${won(paid)}${player?` 및 보상선수 ${npcSnapshotName(compensation.selected)} (${compensation.selected.position}, OVR ${compensation.selected.skill})\n${teamInfo(off.team).name} → ${teamInfo(m.origin).name} · 보호 ${comp.protect}인 외 지명`:' · 선수 보상 없음'}`:'\n원소속팀 보상 없음');
     actualNews(`${S.name}, ${foreign?'FA 해외 진출':external?'FA 이적':'FA 잔류'} 계약 체결`,text,'contract');memoryMoment('contract',text);return {title:'FA 계약 체결!',text};
   }
@@ -2645,6 +2661,7 @@ B: Cal Raleigh(1996)`;
     S.mlbSeries = null;
     S.flags.tradedYear = S.year;
     addLog(`${from}에서 ${teamInfo(id).name}(으)로 트레이드됐다.`);
+    memoryMoment('contract',S.log[0].t);
   }
   const TRADE_NOTES = ['주전 기회 보장', '우승 도전 팀', '리빌딩의 중심', '감독이 직접 원함', '홈구장이 타자 친화적', '투수 코치진이 좋음'];
   function moveChecks(w, c) {
@@ -3330,10 +3347,33 @@ B: Cal Raleigh(1996)`;
   }
   function choiceInfo(id) { return CHOICES.find((x) => x.id === id); }
 
+
+  // v3.7.0: bounded, career-scoped story chains; no random draws or real NPC mutations.
+  const STORY_ARCS = {
+    roots:{title:'처음 마음',origin:'hs_coach',delay:96,again:144,positive:[0],early:'고교 감독에게 프로에 도전하겠다고 약속했다.',late:'고교 감독과 진로를 고민했던 날이 있었다.',first:['옛 감독이 소식을 전해왔다. 프로의 꿈을 이야기하던 날을 기억하고 있다.','옛 감독이 연락했다. 그때는 진로가 확실하지 않았지만 지금의 마음이 궁금하다고 한다.'],options:['고교 야구부에 찾아가 후배들을 격려한다','지금의 훈련에 집중하고 안부만 전한다'],second:['몇 년 전 방문을 기억하는 후배들이 감사 편지를 보냈다.','옛 감독이 다시 안부를 물으며 후배들에게 전할 한마디를 부탁한다.'],final:['후배들에게 꾸준히 조언을 전한다','응원 메시지를 남기고 각자의 길을 걷는다'],effects:[[{trust:3,mental:3,fat:3},{mental:2,fat:-2}],[{fame:2,mental:4},{mental:2}]],legacy:['모교의 멘토','초심을 지킨 선수']},
+    teammate:{title:'덕아웃의 인연',origin:'team_dinner',delay:96,again:144,positive:[0],early:'선배와 함께 식사하며 야구 이야기를 나눴다.',late:'회식 대신 혼자 훈련하기로 했다.',first:['예전 선배에게 연락이 왔다. 함께 야구 이야기를 나누던 시간이 생각난다고 한다.','예전 선배가 다시 연락했다. 서로 바빠 가까워질 기회가 적었다고 한다.'],options:['선배에게 경기 준비 조언을 구한다','감사를 전하고 스스로 준비한다'],second:['선배가 후배 선수들에게 경험을 전해 달라고 부탁한다.','동료들이 개인 훈련 루틴에 관심을 보인다.'],final:['동료와 노하우를 나눈다','개인 루틴을 유지한다'],effects:[[{trust:4,mental:2},{mental:3}],[{trust:3,fame:1},{fat:-4,mental:2}]],legacy:['덕아웃의 연결고리','자기만의 루틴']},
+    fan:{title:'한 장의 사인',origin:'fan_sign',delay:144,again:96,positive:[0],early:'어린 팬에게 사인과 사진을 남겨줬다.',late:'식사 중이라 사인 요청을 정중히 양해했다.',first:['몇 년 전 만난 어린 팬이 커서 다시 편지를 보내왔다. 그때 사인이 소중했다고 한다.','한 팬이 예전 만남을 기억한다며 안부를 전했다. 이번에는 응원의 마음을 전하고 싶다고 한다.'],options:['팬에게 답장하고 시간을 내어 만난다','짧은 감사 인사만 전한다'],second:['팬들이 자발적으로 응원 메시지를 모아 보내왔다.','팬들이 오랜 선수 생활을 응원하는 짧은 메시지를 보냈다.'],final:['팬들과 작은 만남을 마련한다','경기장에서 보답하겠다고 전한다'],effects:[[{fame:3,mental:2,fat:2},{mental:2}],[{fame:2,mental:3},{trust:2,mental:1}]],approval:[[4,1],[3,1]],legacy:['팬들의 기억','그라운드의 약속']},
+    junior:{title:'내가 키운 인연',origin:'rookie_help',delay:144,again:144,positive:[0],early:'훈련이 끝난 뒤 후배의 부탁을 들어줬다.',late:'개인 일정 때문에 후배의 부탁을 다음으로 미뤘다.',first:['그때 조언을 구했던 후배가 몇 년이 지나 다시 찾아왔다. 당시의 도움을 잊지 않았다고 한다.','몇 년 전 훈련을 부탁했던 후배가 다시 찾아왔다. 이제는 함께 이야기할 기회가 생겼다.'],options:['다시 시간을 내어 조언한다','자신의 경험을 짧게 전한다'],second:['후배가 이제 다른 신인에게도 도움을 주고 있다는 소식을 전했다.','후배가 자신만의 방식으로 성장하고 있다는 소식을 전했다.'],final:['후배와 함께 유소년 훈련을 돕는다','그의 독립적인 길을 응원한다'],effects:[[{trust:3,mental:4,fat:3},{mental:2}],[{fame:2,trust:2,mental:3},{mental:3}]],legacy:['이어지는 가르침','독립적인 성장의 응원자']},
+    rival:{title:'경쟁자의 기억',origin:'rival',delay:96,again:144,positive:[0,2],early:'상대 선수의 도발에 공개적으로 대응했다.',late:'도발에 응하지 않고 경기에 집중했다.',first:['몇 년 전 인터뷰로 맞붙었던 상대 선수가 그때를 언급했다. 팬들도 다시 이야기를 꺼낸다.','한때 도발했던 상대 선수가 이제는 당시의 경쟁을 좋은 추억으로 이야기한다.'],options:['상대를 존중하며 경쟁을 이어가겠다고 한다','말보다 경기 준비에 집중한다'],second:['팬들이 오랜 경쟁을 돌아보며 두 선수의 스포츠맨십을 이야기한다.','예전 경쟁이 다시 화제가 됐지만 지금은 각자의 커리어가 중요하다.'],final:['경쟁의 가치를 이야기한다','조용히 자신의 길을 이어간다'],effects:[[{fame:2,mental:2},{fat:-3,trust:2}],[{fame:2,mental:3},{mental:2}]],approval:[[2,0],[2,0]],legacy:['존중으로 남은 라이벌','말보다 경기']},
+    family:{title:'함께 보내는 시간',origin:'family_schedule',delay:96,again:96,positive:[0],early:'배우자와 함께 보낼 비시즌 일정을 확보했다.',late:'훈련 일정을 먼저 정하고 가족과 조율했다.',first:['배우자가 몇 년 전 함께 보냈던 시간을 떠올린다. 이번 비시즌에도 시간을 마련할 수 있을까?','배우자가 오랫동안 이어온 훈련 일정과 가족 일정에 대해 다시 이야기하고 싶어 한다.'],options:['가족 일정을 우선해 함께 시간을 보낸다','훈련과 가족 시간을 다시 조율한다'],second:['함께 쌓은 시간이 선수 생활을 버티는 힘이 됐다고 이야기한다.','서로의 일정을 존중해온 시간을 돌아본다.'],final:['앞으로도 가족과의 시간을 약속한다','서로의 목표를 함께 응원한다'],effects:[[{aff:4,mental:4,fat:-2},{aff:2,mental:2}],[{aff:4,mental:4},{aff:2,mental:3}]],legacy:['가족과 함께한 시간','서로의 꿈을 존중한 삶']},
+    community:{title:'지역에 남긴 약속',origin:'star_charity',delay:96,again:144,positive:[0],early:'지역 야구 교실에 참여했다.',late:'일정 때문에 지역 야구 교실을 정중히 거절했다.',first:['지역 야구 교실에서 다시 연락이 왔다. 예전의 만남을 기억하거나 새로운 만남을 기대하고 있다.','지역 야구 교실이 다시 도움을 요청했다. 이번에는 일정을 조율할 수 있을까?'],options:['직접 시간을 내어 참여한다','응원 메시지로 마음을 전한다'],second:['지역 야구 교실에서 여러 아이가 성장했다는 소식을 전해왔다.','지역 팬들이 선수의 꾸준한 활동을 기억하고 있다.'],final:['앞으로도 유소년 야구를 돕겠다고 약속한다','응원과 격려를 이어간다'],effects:[[{fame:3,mental:3,fat:3},{mental:2}],[{fame:3,trust:2,mental:2},{mental:3}]],approval:[[3,1],[3,1]],legacy:['지역사회의 멘토','지역 팬의 응원자']},
+    health:{title:'몸이 보내는 신호',origin:'coach_rest',delay:96,again:96,positive:[0],early:'감독의 휴식 권유를 받아들였다.',late:'피로가 쌓였지만 출전하겠다고 결정했다.',first:['몇 년 전 감독과 나눴던 컨디션 이야기가 떠오른다. 트레이너가 장기적인 회복 계획을 제안한다.','과거 무리해서 뛰었던 선택이 떠오른다. 트레이너가 지금부터라도 회복 계획을 점검하자고 한다.'],options:['회복 일정을 확보한다','훈련량을 조금만 조절한다'],second:['트레이너가 지난 회복 계획을 돌아보며 앞으로의 선수 생활을 함께 점검한다.','나이가 들면서 회복의 중요성을 다시 생각하게 됐다.'],final:['지속 가능한 회복 루틴을 선택한다','현재 컨디션에 맞춰 유연하게 관리한다'],effects:[[{fat:-12,mental:2},{fat:-4,trust:2}],[{fat:-10,mental:3},{fat:-5,mental:2}]],legacy:['몸을 돌보는 베테랑','유연한 자기관리']},
+    loyalty:{title:'유니폼의 무게',origin:'contract',delay:96,again:144,positive:['stay'],early:'구단과 장기 동행을 선택했다.',late:'새로운 구단으로 이적하는 도전을 선택했다.',first:['몇 년 전 잔류 계약을 기억하는 팬들이 당시의 결정을 다시 이야기한다.','이적 당시를 기억하는 팬들이 새로운 도전에 대한 소감을 듣고 싶어 한다.'],options:['그때의 결정을 돌아보고 팬들에게 감사한다','지금의 팀과 경기 준비를 우선한다'],second:['오래전 계약 발표를 기억하는 팬들이 선수 생활을 돌아보는 메시지를 전해왔다.','지나온 구단과 현재의 커리어를 돌아볼 시간이 찾아왔다.'],final:['지나온 모든 구단과 팬들에게 감사한다','현재의 목표에 집중한다'],effects:[[{fame:2,mental:3},{trust:2,mental:2}],[{fame:2,mental:3},{trust:2,mental:2}]],approval:[[3,0],[3,0]],legacy:['유니폼 너머의 인연','현재에 충실한 선수']},
+    media:{title:'팬들과의 거리',origin:'sns',delay:96,again:96,positive:['thanks','explain'],early:'CLUBHOUSE에서 팬들에게 감사하거나 차분히 설명했다.',late:'CLUBHOUSE의 비판에 침묵하거나 강하게 반박했다.',first:['몇 년 전 SNS 대응을 기억하는 팬들의 메시지가 도착했다. 다시 소통할 기회가 생겼다.','예전 SNS 논쟁을 기억하는 팬들이 다시 이야기하고 있다. 지금의 생각을 전할 기회다.'],options:['차분한 메시지로 팬들과 소통한다','SNS보다 경기와 일상에 집중한다'],second:['팬들이 오랜 소통의 기록을 다시 돌아보고 있다.','팬들이 SNS에서 조용히 이어온 선수 생활을 이야기한다.'],final:['팬들에게 감사 인사를 전한다','SNS와 사생활의 균형을 유지한다'],effects:[[{mental:1,fame:1},{mental:3}],[{fame:2,mental:2},{mental:3}]],approval:[[4,0],[3,0]],legacy:['팬들과의 신뢰','나만의 거리']}
+  };
+  function storyState(){return S.storyV1||(S.storyV1={version:1,arcs:[]});}
+  function storyStart(origin,choice){if(S.phase==='RETIRED')return;const key=Object.keys(STORY_ARCS).find(k=>STORY_ARCS[k].origin===origin);if(!key)return;const def=STORY_ARCS[key],st=storyState();if(st.arcs.some(a=>a.key===key))return;st.arcs.push({key,originWeek:S.stats.weeks,originYear:S.year,originChoice:choice,stage:1,due:S.stats.weeks+def.delay,status:'waiting',partner:key==='family'?S.spouse:null,steps:[]});}
+  function storyTick(){if(S.phase==='RETIRED'||militaryActive()||S.pending.some(e=>!quietNotice(e)))return;for(const a of storyState().arcs){if(a.status!=='waiting'||a.due>S.stats.weeks)continue;if(a.key==='family'&&(!S.spouse||S.spouse!==a.partner)){a.status='closed';continue;}if(a.key==='roots'&&amateur())continue;if(['teammate','fan','junior','rival','community','health','loyalty'].includes(a.key)&&!['KBO','MLB'].includes(S.phase))continue;a.status='queued';S.pending.push({type:'story',data:{key:a.key,stage:a.stage}});break;}}
+  function storyEvent(d){const a=storyState().arcs.find(v=>v.key===d.key&&v.stage===d.stage&&v.status==='queued'),def=STORY_ARCS[d.key];if(!a||!def)return null;const first=a.stage===1,positive=def.positive.includes(a.originChoice),branch=first?(positive?0:1):a.steps[0].choice;return {title:def.title+' · '+(first?'다시 만난 순간':'오랜 인연의 결실'),origin:positive?def.early:def.late,year:a.originYear,elapsed:Math.max(0,Math.floor((S.stats.weeks-a.originWeek)/48)),text:(first?def.first:def.second)[branch],options:first?def.options:def.final};}
+  function resolveStory(d,choice){const a=storyState().arcs.find(v=>v.key===d.key&&v.stage===d.stage&&v.status==='queued'),def=STORY_ARCS[d.key];if(!a||!def)return null;if(a.key==='family'&&S.spouse!==a.partner){a.status='closed';return {title:def.title,text:'관계가 달라져 이 이야기는 여기서 마무리된다.'};}const n=choice===1?1:0,stage=a.stage,info=storyEvent(d),fx={...def.effects[stage-1][n]};if(fx.aff){if(S.partner!==a.partner||!S.rel[a.partner])delete fx.aff;}const gains=applyFx(fx);if(def.approval&&S.snsV1?.active){const delta=def.approval[stage-1][n];S.snsV1.approval=clamp(S.snsV1.approval+delta,0,100);if(delta)gains.push('팬 호감도 +'+delta);}a.steps.push({week:S.stats.weeks,year:S.year,choice:n});if(stage===1){a.stage=2;a.due=S.stats.weeks+def.again;a.status='waiting';}else{a.status='complete';a.due=S.stats.weeks;}const text=info.options[n]+' — '+(stage===1?'그날의 선택은 다시 이어질 인연으로 남았다.':def.legacy[n]+'(으)로 이 이야기를 마무리했다.');addLog(text);if(stage===2)memoryMoment(a.key==='family'?'family':a.key==='health'?'comeback':a.key==='rival'?'rival':'game',def.title+' · '+def.legacy[n],'story:'+a.key);return {title:info.title,text:text+(gains.length?'\n\n'+gains.join(' · '):'')};}
+  function storyInfo(){return storyState().arcs.map(a=>{const def=STORY_ARCS[a.key];return {...a,title:def.title,origin:def.positive.includes(a.originChoice)?def.early:def.late,history:a.steps.map((v,i)=>({...v,label:(i===0?def.options:def.final)[v.choice]})),legacy:a.status==='complete'?def.legacy[a.steps[1].choice]:null};});}
+  function storyValidate(x){const st=x.storyV1,ps=x.pending.filter(e=>e.type==='story'),isInt=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;if(st==null)return ps.length===0; if(!st||st.version!==1||!Array.isArray(st.arcs)||st.arcs.length>Object.keys(STORY_ARCS).length||new Set(st.arcs.map(a=>a?.key)).size!==st.arcs.length||ps.length>1)return false;for(const a of st.arcs){const d=a&&Object.hasOwn(STORY_ARCS,a.key)?STORY_ARCS[a.key]:null;if(!d||!isInt(a.originWeek,0,x.stats.weeks)||!isInt(a.originYear,2027,x.year)||!isInt(a.stage,1,2)||!isInt(a.due,a.originWeek,20200)||!['waiting','queued','complete','closed'].includes(a.status)||!Array.isArray(a.steps)||a.steps.length!==(a.status==='complete'?2:a.stage-1)||!(d.origin==='sns'?Object.hasOwn(SNS_REPLIES,a.originChoice):d.origin==='contract'?['stay','move'].includes(a.originChoice):isInt(a.originChoice,0,(choiceInfo(d.origin)?.opts.length||0)-1))||!(a.key==='family'?HEROINES.some(h=>h.id===a.partner):a.partner===null))return false;let last=a.originWeek;for(const [i,v] of a.steps.entries()){if(!v||!isInt(v.week,last+(i?d.again:d.delay),x.stats.weeks)||!isInt(v.year,a.originYear,x.year)||!isInt(v.choice,0,1))return false;last=v.week;}const due=a.status==='complete'?last:a.stage===1?a.originWeek+d.delay:last+d.again;if(a.due!==due||a.status==='complete'&&a.stage!==2||a.status==='queued'&&a.due>x.stats.weeks||a.status==='queued'&&!ps.some(e=>e.data.key===a.key&&e.data.stage===a.stage))return false;}return ps.every(e=>st.arcs.some(a=>a.key===e.data.key&&a.stage===e.data.stage&&a.status==='queued'));}
+
   // ---------- 대기 이벤트 해결 ----------
   function resolve(ev, choice) {
     const d = ev.data;
     switch (ev.type) {
+      case 'story': return resolveStory(d,choice);
       case 'militaryChoice': return militaryResolve(d,choice);
       case 'sponsorOffer': return resolveSponsor(d,choice);
       case 'extensionOffer': return resolveExtension(d,choice);
@@ -3357,6 +3397,7 @@ B: Cal Raleigh(1996)`;
           S.contract = { kind: 'milb', lg: 'MLB', salary: 35000 * USD };
           S.hs.draftDone = true;
           addLog(`${teamInfo(off.team).name}와 계약금 ${usd(off.bonus)}에 계약!`);
+          memoryMoment('contract',S.log[0].t);
           S.fame = clamp(S.fame + 10, 0, 100);
           return { title: '마이너리그 계약 체결!', text: `${teamInfo(off.team).name}와 계약금 ${usd(off.bonus)} (약 ${won(off.bonus * USD)})에 사인했다!\n졸업 후 미국으로 건너갑니다.` };
         }
@@ -3368,7 +3409,7 @@ B: Cal Raleigh(1996)`;
           addLog('드래프트에서 이름이 불리지 않았다...');
           const stage = S.phase === 'HS' ? 'HS' : S.grade === 2 ? 'UNI2' : 'UNI4';
           // 지명은 못 받았어도 육성선수로 데려가려는 구단이 있을 수 있다
-          const o = ovr();
+          const o = ovr() - Math.max(0,difficulty().competition);
           const shingo = stage !== 'UNI2' && o >= 42 && chance(clamp(0.25 + (o - 42) * 0.06 + (S.hs.scoutK || 0) * 0.004, 0.25, 0.9)) ? pick(KBO_TEAMS).id : null;
           S.pending.unshift({ type: 'undrafted', data: { stage, uni: stage === 'HS' ? uniOffer() : null, indy: pick(INDY_TEAMS).id, shingo } });
         } else {
@@ -3377,6 +3418,7 @@ B: Cal Raleigh(1996)`;
           S.team = d.team; S.money += d.bonus; S.contract = { kind: 'annual', lg: 'KBO', salary: 33000000 };
           S.fame = clamp(S.fame + (d.round === 1 ? 10 : 4), 0, 100);
           addLog(`${teamInfo(d.team).name} ${d.round}라운드 ${d.inRound}순위 지명! 계약금 ${won(d.bonus)}`);
+          memoryMoment('contract',S.log[0].t);
         }
         return null;
       case 'unidraft':
@@ -3427,7 +3469,7 @@ B: Cal Raleigh(1996)`;
         S.flags.faUnsigned=false; delete S.flags.faNext;
         if(!d.offers?.[choice])return null;
         if(ev.type==='fa'&&S.phase==='KBO'){const f=faState();f.count++;f.baseService=S.service;if(!f.firstGrade)f.firstGrade='B';}
-        signFA(d.offers[choice]);
+        const oldTeam=S.team;signFA(d.offers[choice]);storyStart('contract',oldTeam===S.team?'stay':'move');
         actualNews(`${S.name}, ${ev.type === "posting" ? "해외 진출" : "FA"} 계약 체결`, S.log[0].t, "contract");
         memoryMoment("contract", S.log[0].t);
         if (ev.type === 'posting') S.flags.postYear = null;
@@ -3435,12 +3477,12 @@ B: Cal Raleigh(1996)`;
       case 'trade':
         if (choice === 'stay' || choice == null) { S.trust = clamp(S.trust + 6, 0, 100); return { title: '트레이드 요청 철회', text: '마지막 순간에 마음을 바꿨다. 감독님이 어깨를 툭 쳤다. (감독 신뢰 +6)' }; }
         doTrade(d.offers[choice].team);
-        tradeApart();
+        storyStart('contract','move');tradeApart();
         return { title: '트레이드 확정!', text: `${teamInfo(S.team).name} 유니폼을 입게 됐다.\n새 팀에서 다시 증명하자.` };
       case 'traded':
         if (choice === 'refuse') { S.trust = clamp(S.trust - 5, 0, 100); return { title: '거부권 행사', text: '계약서의 트레이드 거부권을 행사했다. 구단은 트레이드를 없던 일로 했다.' }; }
         doTrade(d.team);
-        tradeApart();
+        storyStart('contract','move');tradeApart();
         return { title: d.big ? '블록버스터 트레이드' : '트레이드 통보', text: `${teamInfo(S.team).name}(으)로 트레이드됐다. 짐을 싸야 한다.${d.big ? '\n이적 첫날부터 기자들이 숙소 앞에 몰려들었다.' : ''}` };
       case 'optout':
         if (choice === 'out') { if(S.phase==='KBO'&&!faEligibility().eligible)return {title:'FA 자격 미충족',text:'재취득 요건을 충족하지 않아 계약을 이어간다.'}; S.contract.optUsed = true; S.contract.years = 0; if(S.phase==='KBO'){faBegin();}else S.pending.unshift({ type: 'fa', data: { offers: faOffers() } }); return { title: '옵트아웃', text: `남은 ${d.left}년 계약을 포기하고 FA 시장에 나간다.` }; }
@@ -3497,6 +3539,7 @@ B: Cal Raleigh(1996)`;
         if (!Number.isFinite(S.flags['ch_'+ev2.id])) S.flags['ch_'+ev2.id]=S.stats.weeks;
         const o = ev2.opts[choice] || ev2.opts[0];
         let msg = o.msg, eff = applyFx(o.fx);
+        storyStart(ev2.id,ev2.opts.indexOf(o));
         if (o.risk && chance(o.risk.p)) { msg += '\n\n' + o.risk.msg; eff = eff.concat(applyFx(o.risk.fx)); }
         return { title: ev2.title, text: msg + (eff.length ? '\n\n' + eff.join(' · ') : '') };
       }
@@ -3705,7 +3748,7 @@ B: Cal Raleigh(1996)`;
     return {tier,region,home,seasons,clubWar:+clubWar.toFixed(1),regional,franchise,legend,superstar,sponsor,adEarned:b.adEarned,extension:b.extension,extensions:b.extensions,honors:b.honors,mult:1+(regional?.35:0)+(franchise?.55:0)+(legend?.25:0)+(superstar?.25:0)};
   }
   function canAdvertise(){const a=brandInfo();return !militaryActive()&&!S.flags.faUnsigned&&['KBO','MLB'].includes(S.phase)&&(S.fame>90||a.regional||a.franchise||a.superstar||!!a.sponsor);}
-  function adBase(){return Math.round(Math.pow(S.fame,1.6)*200000*(S.phase==='MLB'?2:1)*(hasStaff('pr')?1.3:1)*brandInfo().mult/1e4)*1e4;}
+  function adBase(){return Math.round(Math.pow(S.fame,1.6)*200000*(S.phase==='MLB'?2:1)*(hasStaff('pr')?1.3:1)*brandInfo().mult*(S.snsV1?.active?clamp(1+(S.snsV1.approval-60)*.002,.88,1.08):1)/1e4)*1e4;}
   function brandTick(){const b=brandState();if(b.extension&&(S.phase!=='KBO'||S.team!==b.extension.team||S.contract?.kind!=='annual'||S.flags.faUnsigned))b.extension=null;if(!['KBO','MLB'].includes(S.phase)||militaryActive()||S.flags.faUnsigned)return;const a=brandInfo();
     if(b.extension&&b.extension.round===1&&b.extension.next<=S.stats.weeks&&!S.pending.some(e=>e.type==='extensionOffer')){if(S.team===b.extension.team&&S.contract?.kind==='annual'&&!faEligibility().eligible)S.pending.push({type:'extensionOffer',data:{...b.extension}});else b.extension=null;}
     const week=S.phase==='KBO'?40:44;if(S.week!==week)return;
@@ -3722,8 +3765,37 @@ B: Cal Raleigh(1996)`;
   function resolveExtension(d,choice){const b=brandState(),o=b.extension;if(!o||S.team!==o.team||d.round!==o.round||d.year!==o.year||S.contract?.kind!=='annual'||faEligibility().eligible){b.extension=null;return {title:'제안 만료',text:'계약 상태가 바뀌어 제안이 종료됐다.'};}
     if(choice==='counter'&&o.round===0){const increment=faUnit(S.name+'|'+S.year+'|extend')<.65?.10:.03;const total=Math.round(o.total*(1+increment)/1000000)*1000000;b.extension={...o,total,bonus:Math.round(total*.2/1000000)*1000000,round:1,next:S.stats.weeks+1};return {title:'비FA 역제안 전달',text:'구단이 계약 조건을 다시 검토한다. 다음 주 회신이 도착하면 자동 진행도 멈춘다.'};}
     if(choice!=='accept'){b.extension=null;return {title:'비FA 계약 거절',text:'기존 연봉 계약을 유지하고 추후 FA 시장을 노리기로 했다.'};}
-    S.money+=o.bonus;S.contract={kind:'multi',lg:'KBO',salary:(o.total-o.bonus)/o.years,years:o.years,yearsTotal:o.years,total:o.total,bonus:o.bonus,optAmt:o.optAmt,optWar:o.optWar,preFA:true,post:false,ntc:false,optout:0};b.extensions.push({...o});b.extension=null;const text=`${teamInfo(S.team).name}와 ${o.years}년 최대 ${won(o.total+o.optAmt*o.years)} 비FA 계약. 기존 FA 인정 연차와 FA 행사 횟수는 그대로 유지된다.`;addLog(text);actualNews(`${S.name}, 비FA 다년계약 체결`,text,'contract');memoryMoment('contract',text);return {title:'비FA 장기계약 체결!',text};
+    S.money+=o.bonus;S.contract={kind:'multi',lg:'KBO',salary:(o.total-o.bonus)/o.years,years:o.years,yearsTotal:o.years,total:o.total,bonus:o.bonus,optAmt:o.optAmt,optWar:o.optWar,preFA:true,post:false,ntc:false,optout:0};b.extensions.push({...o});b.extension=null;const text=`${teamInfo(S.team).name}와 ${o.years}년 최대 ${won(o.total+o.optAmt*o.years)} 비FA 계약. 기존 FA 인정 연차와 FA 행사 횟수는 그대로 유지된다.`;addLog(text);actualNews(`${S.name}, 비FA 다년계약 체결`,text,'contract');memoryMoment('contract',text);storyStart('contract','stay');return {title:'비FA 장기계약 체결!',text};
   }
+  // CLUBHOUSE: optional, career-local, deterministic fan simulation; no external service.
+  const SNS_KINDS={daily:'일상',game:'경기 소감',contract:'계약 발표',transfer:'이적 발표',family:'가족·연애',asset:'집·자동차',career:'커리어 소식'};
+  const SNS_REPLIES={thanks:'응원에 감사한다',explain:'차분하게 입장을 설명한다',ignore:'댓글에 대응하지 않는다',pushback:'강하게 반박한다'};
+  const SNS_IMAGES=['school','draft','debut','homer','win','game','injury','comeback','award','trophy','contract','rival','national','family','retire'];
+  const snsUnit=k=>hashSeed(String(k))/2147483648;
+  function snsState(){return S.snsV1||{version:1,active:false,followers:0,approval:60,posts:[],used:[],lastPost:-1,lastReply:-1,nextId:1,lastTick:-1};}
+  function snsBase(){return Math.round(45+Math.pow(clamp(S.fame,0,100),2.2)*3+(S.level==='MLB'?12000:S.level==='KBO1'?1200:0));}
+  function snsInfo(){const s=snsState();return {...s,followers:s.active?s.followers:snsBase(),canPost:s.lastPost!==S.stats.weeks,canReply:s.lastReply!==S.stats.weeks,hasPending:!!S.pending.length};}
+  function snsCommit(fn){const before={sns:S.snsV1,story:S.storyV1?JSON.parse(JSON.stringify(S.storyV1)):undefined,mental:S.mental,fame:S.fame,trust:S.trust};S.snsV1=JSON.parse(JSON.stringify(snsState()));let r;try{r=fn(S.snsV1);if(!r.ok||!save()){S.snsV1=before.sns;if(before.story===undefined)delete S.storyV1;else S.storyV1=before.story;S.mental=before.mental;S.fame=before.fame;S.trust=before.trust;return r.ok?{ok:false,error:'저장 실패 · SNS 변경을 취소했습니다.'}:r;}return r;}catch(e){S.snsV1=before.sns;if(before.story===undefined)delete S.storyV1;else S.storyV1=before.story;S.mental=before.mental;S.fame=before.fame;S.trust=before.trust;return {ok:false,error:'SNS 처리 오류'};}}
+  function snsSources(){const s=snsState(),out=[],seen=new Set();const add=(kind,label,text,img,key)=>{const id='e'+hashSeed(key);if(seen.has(id)||s.used.includes(id))return;seen.add(id);out.push({id,kind,label,text,img});};
+    const w=S.weekReportsV1?.[0]?.report;
+    if(w?.week&&(w.week.PA||w.week.PG)){const a=w.week;let stat=[];if(a.PA)stat.push(`${a.AB}타수 ${a.H}안타${a.HR?' · '+a.HR+'홈런':''}`);if(a.PG)stat.push(`${fmtIp(a.OUTS)}이닝 · 탈삼진 ${a.PSO}`);add('game','최근 경기 소감',`${w.title} · ${stat.join(' / ')}. 응원해 주셔서 감사합니다. 더 좋은 모습 보여드리겠습니다.`,'game','week:'+S.weekReportsV1[0].seq);}
+    for(const n of (S.news||[])){if(n.kind!=='contract'||!n.h?.startsWith(S.name+',')||!/계약 체결|연봉 계약 완료/.test(n.h))continue;const kind=/FA 이적|해외 진출/.test(n.h)?'transfer':'contract';add(kind,n.h,`${n.h.slice(S.name.length+2)}. 보내주신 응원에 감사드립니다. 앞으로도 최선을 다하겠습니다.`,'contract','contract:'+n.d);}
+    for(const a of (S.lifeV2?.album||[]).slice(0,25)){if(!SNS_IMAGES.includes(a.kind))continue;if(a.kind==='contract'&&a.text==='새로운 구단으로 이적')continue;const kind=a.kind==='contract'?(/이적|새로운 구단|트레이드/.test(a.text)?'transfer':'contract'):a.kind==='family'?'family':'career';add(kind,`${a.date} · ${a.text.slice(0,65)}`,`${a.text.replace(/[<>]/g,'').slice(0,180)}. 함께해 주신 분들께 감사드립니다.`,a.kind,a.kind==='contract'?'contract:'+a.date:a.kind==='family'&&S.spouse?'family:married:'+S.spouse:'album:'+a.date+':'+a.kind+':'+a.text);}
+    if(S.spouse||S.partner)add('family',S.spouse?'결혼 생활 근황':'연애 공개','소중한 사람과 함께하는 시간입니다. 따뜻하게 지켜봐 주세요.','family','family:'+(S.spouse?'married:':'dating:')+(S.spouse||S.partner));
+    if(S.house&&S.house!=='home'){const h=HOUSES.find(a=>a.id===S.house);if(h)add('asset','새 집 근황',`${h.name}에서 새로운 일상을 시작합니다. 응원해 주셔서 감사합니다.`,null,'house:'+h.id);}
+    if(S.car){const c=CARS.find(a=>a.id===S.car);if(c)add('asset','자동차 근황',`${c.name}와 함께하는 일상. 안전운전하겠습니다!`,null,'car:'+c.id);}
+    return out.slice(0,35);
+  }
+  function snsForm(){const reports=S.weekReportsV1||[];let pa=0,ab=0,h=0,outs=0,er=0;for(const r of reports.slice(0,3)){const a=r.report?.week;if(a){pa+=a.PA;ab+=a.AB;h+=a.H;outs+=a.OUTS;er+=a.ER;}}let scores=[];if(pa>=12&&ab>0)scores.push(clamp((h/ab-.27)*2,-.3,.3));if(outs>=15)scores.push(clamp((4-er*27/outs)*.045,-.3,.3));return scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:0;}
+  function snsPost(source,text,withImage=false){if(!S||S.pending.length)return {ok:false,error:'먼저 진행 중인 이벤트를 확인해 주세요.'};text=typeof text==='string'?text.trim():'';if(!text||text.length>280||/[<>]/.test(text))return {ok:false,error:'게시물은 1~280자, 꺾쇠 문자 없이 작성해 주세요.'};const src=source==='daily'?{id:null,kind:'daily',img:null}:snsSources().find(a=>a.id===source);if(!src)return {ok:false,error:'이미 게시했거나 확인할 수 없는 소식입니다.'};if(snsState().lastPost===S.stats.weeks)return {ok:false,error:'게시물은 주당 한 번만 올릴 수 있습니다.'};return snsCommit(s=>{if(!s.active){s.active=true;s.followers=snsBase();}const diff={story:.10,normal:0,realism:-.09,hardcore:-.18}[S.settings.careerDifficulty]||0;const form=snsForm(),context={daily:-.02,game:0,contract:.04,transfer:-.12,family:.09,asset:-.06,career:.10}[src.kind];const key=[S.look.profileSeed,S.stats.weeks,s.nextId,src.kind].join('|');const positive=clamp(.64+(s.approval-60)*.004+form+context+diff+(snsUnit(key)-.5)*.10,.15,.94);const negative=clamp(1-positive-.12,.03,.78);const reach=Math.max(8,Math.round(s.followers*(.12+snsUnit(key+'reach')*.18)*(src.kind==='transfer'?1.8:1)));const likes=Math.round(reach*(.20+positive*.36));const count=Math.max(3,Math.round(reach*(.018+negative*.035)));const critic=Math.min(count,Math.max(0,Math.round(count*negative)));const comments=[];
+    const pos={daily:['훈련도 일상도 응원합니다!','좋은 하루 보내세요.'],game:['오늘도 끝까지 응원했어요.','다음 경기 기대합니다!'],contract:['계약 축하합니다! 좋은 활약 기대할게요.','열심히 뛴 만큼 대우받았으면 좋겠어요.'],transfer:['새 팀에서도 잘해 주세요.','어디에서 뛰든 응원하겠습니다.'],family:['행복한 일만 가득하세요.','소중한 일상도 응원합니다.'],asset:['열심히 일한 만큼 즐기세요.','안전하고 행복한 생활 되세요.'],career:['여기까지 온 과정이 멋집니다.','앞으로의 커리어도 기대합니다.']}[src.kind];
+    const neg={daily:['최근 성적부터 신경 썼으면.','SNS보다 훈련에 집중해 주세요.'],game:['기대만큼은 아니네요. 다음에는 달라지길.','응원하는 만큼 결과도 보여줬으면.'],contract:['계약 규모만큼 성적을 보여줘야죠.','기대에 못 미치면 비판받을 각오도 해야죠.'],transfer:['그동안 응원했는데 떠난다니 서운하네요.','결국 조건 좋은 팀으로 간 건가요?'],family:['사생활 공개는 조금 신중했으면 해요.','시즌 중에는 야구에 집중했으면.'],asset:['이런 자랑보다 성적이 먼저 아닌가요?','팬들 생각도 조금 해 주세요.'],career:['아직 결과로 증명해야 할 게 많아요.','지금에 만족하지 말고 더 노력하세요.']}[src.kind];
+    pos.push('꾸준히 응원하겠습니다.','올해도 다치지 말고 시즌 마무리해요!','팬으로서 앞으로가 더 기대됩니다.','항상 힘내세요!');neg.push('말보다 결과로 증명해 주세요.','기대했던 만큼 실망스럽습니다.','팬들 마음은 좀 생각했으면.','이번에도 또 말뿐인가요?');
+    const samples=Math.min(6,count);let nbad=Math.min(samples-1,Math.round(samples*negative));if(critic>0)nbad=Math.max(1,nbad);nbad=Math.min(critic,nbad);for(let i=0;i<samples;i++){const bad=i<nbad;const pool=bad?neg:pos;comments.push({user:(bad?'stand_':'diamond_')+String(100+Math.floor(snsUnit(key+'user'+i)*900)),text:pool[(i+Math.floor(snsUnit(key+(bad?'negative':'positive'))*pool.length))%pool.length],negative:bad,likes:Math.max(0,Math.round(likes*(.008+snsUnit(key+'like'+i)*.035)))});}
+    comments.sort((a,b)=>b.likes-a.likes);const delta=Math.round((positive-.55)*7);s.approval=clamp(s.approval+delta,0,100);const gain=Math.round(reach*(.012+positive*.055)-(src.kind==='transfer'?reach*.025:0));s.followers=clamp(s.followers+gain,0,5000000);if(S.phase!=='RETIRED')S.mental=clamp(S.mental+(negative>.4?-2:positive>.75?1:0),0,100);if(positive>.72&&S.phase!=='RETIRED')S.fame=clamp(S.fame+1,0,100);const p={id:s.nextId++,week:S.stats.weeks,date:dateStr(),kind:src.kind,source:src.id,text,image:withImage?src.img:null,likes,count,critic,comments,response:null};s.posts.unshift(p);s.posts=s.posts.slice(0,100);if(src.id)s.used.push(src.id);s.lastPost=S.stats.weeks;return {ok:true,post:p};});}
+  function snsRespond(id,reply){const p=snsState().posts.find(a=>a.id===id);if(!p||p.response||!p.critic||!Object.hasOwn(SNS_REPLIES,reply))return {ok:false,error:'이미 대응했거나 대응할 댓글이 없습니다.'};if(S.pending.length)return {ok:false,error:'먼저 진행 중인 이벤트를 확인해 주세요.'};if(snsState().lastReply===S.stats.weeks)return {ok:false,error:'댓글 대응은 주 1회만 가능합니다.'};return snsCommit(s=>{const q=s.posts.find(a=>a.id===id);s.lastReply=S.stats.weeks;const effects={thanks:[3,-1,1,0],explain:[2,0,1,0],ignore:[0,2,0,0],pushback:[-5,-2,-2,1]}[reply];s.approval=clamp(s.approval+effects[0],0,100);if(S.phase!=='RETIRED')S.mental=clamp(S.mental+effects[1],0,100);if(S.phase!=='RETIRED'){S.trust=clamp(S.trust+(effects[2]<0||q.critic/q.count>=.25?effects[2]:0),0,100);S.fame=clamp(S.fame+effects[3],0,100);}q.response=reply;storyStart('sns',reply);return {ok:true,text:`팬 호감도 ${effects[0]>=0?'+':''}${effects[0]} · 멘탈 ${effects[1]>=0?'+':''}${effects[1]}`};});}
+  function snsTick(){const s=S.snsV1;if(!s?.active||s.lastTick===S.stats.weeks)return;s.lastTick=S.stats.weeks;const goal=snsBase()*(.65+s.approval/150);s.followers=clamp(Math.round(s.followers+(goal-s.followers)*.025),0,5000000);}
+
   function careerLife() {
     if (!S.lifeV2) S.lifeV2 = { album: [], keys: {}, rival: { name: krName(), age: 16, strength: 48, seasons: [], team: null }, national: [], traits: [], clutch: 0, clutchWins: 0, prev: null };
     return S.lifeV2;
@@ -3766,6 +3838,57 @@ B: Cal Raleigh(1996)`;
     try {const a=JSON.parse(localStorage.getItem('baseballLife.archive.v2')||'[]'); a.unshift({name:S.name,age:S.age,year:S.year,tot:careerTotals(),album:careerLife().album});localStorage.setItem('baseballLife.archive.v2',JSON.stringify(a.slice(0,15)));}catch(e){}
   }
   function archives(){try{return JSON.parse(localStorage.getItem('baseballLife.archive.v2')||'[]');}catch(e){return [];}}
+  // Career endings are descriptive, not a new Hall of Fame or gameplay reward.
+  const ENDINGS = Object.freeze([
+    ['era','시대를 지배한 선수','기록과 전성기 모두에서 역사에 남을 만한 발자취를 남겼다.','award',m=>m.hof&&m.war>=90],
+    ['pioneer','메이저리그 개척자','낯선 무대에서 오랜 시간 자신의 자리를 지켜냈다.','debut',m=>m.mlb>=8&&m.mlbWar>=30],
+    ['franchise','영원한 프랜차이즈','한 구단에 오랜 시간을 바치며 팬들의 기억에 남았다.','retire',m=>m.clubYears>=10&&m.clubWar>=40&&m.fame>=85],
+    ['champion','우승 청부사','여러 번의 정상 등극을 경험한 커리어였다.','trophy',m=>m.titles>=3&&m.war>=20],
+    ['twoWay','두 개의 재능','타석과 마운드에서 모두 의미 있는 기록을 쌓았다.','game',m=>m.pa>=1500&&m.outs>=900&&m.war>=20],
+    ['national','태극마크의 자부심','국제대회에서 나라를 대표하며 메달을 목에 걸었다.','national',m=>m.medals>=2],
+    ['hall','전설의 이름','명예의 전당에 이름을 올리며 선수 생활의 결실을 맺었다.','award',m=>m.hof],
+    ['power','담장을 넘긴 시대','수많은 홈런으로 자신만의 기록을 남겼다.','homer',m=>m.hr>=300],
+    ['ace','마운드의 지배자','오랜 시간 팀의 승리를 책임졌다.','win',m=>m.wins>=150],
+    ['closer','마지막 아웃카운트','경기 마지막 순간을 지켜낸 기록이 남았다.','win',m=>m.saves>=200],
+    ['comeback','다시 일어선 선수','반복된 부상과 복귀 속에서도 값진 성적을 남겼다.','comeback',m=>m.injuries>=4&&m.comebacks>=1&&m.war>=20],
+    ['mentor','다음 세대의 영웅','후배와 모교를 위해 시간을 내며 자신의 경험을 전했다.','school',m=>m.mentor>=2],
+    ['family','야구보다 소중한 것','가족과 함께 보내기로 한 시간들이 커리어의 일부가 되었다.','family',m=>m.family&&m.familyStory&&m.aff>=75],
+    ['community','지역에 남긴 약속','지역사회와 팬들을 향한 약속을 행동으로 이어갔다.','family',m=>m.community&&m.fame>=50],
+    ['fan','팬들의 마음속 선수','오랜 소통을 통해 경기장 밖에서도 신뢰를 쌓았다.','game',m=>m.posts>=5&&m.approval>=85&&m.fanStory],
+    ['controversy','빛과 그림자','높은 관심만큼 논쟁도 많았던 선수 생활이었다.','rival',m=>m.posts>=5&&m.approval<=35&&m.fame>=60],
+    ['wealth','야구가 만든 새로운 삶','선수 생활을 통해 상당한 경제적 기반을 마련했다.','contract',m=>m.money>=10000000000],
+    ['journey','떠돌이의 야구 지도','여러 유니폼을 입으며 새로운 환경에 적응해 왔다.','contract',m=>m.teams>=4&&m.seasons>=8],
+    ['veteran','끝까지 그라운드에','오랜 세월 프로 무대에서 자신의 자리를 지켰다.','retire',m=>m.seasons>=15],
+    ['late','늦게 피어난 꽃','서른 이후에 가장 빛나는 시즌을 맞이했다.','award',m=>m.peakAge>=30&&m.peakWar>=3&&m.war>=10],
+    ['soldier','다시 입은 유니폼','군 복무를 마친 뒤 프로 무대의 기록을 이어갔다.','comeback',m=>m.served&&m.seasons>=5&&m.war>=5&&m.returned],
+    ['unfulfilled','이루지 못한 꿈','높은 가능성을 품었지만 기대했던 기록을 모두 펼치지는 못했다.','retire',m=>m.pot>=80&&m.war<10],
+    ['minor','꿈을 좇은 시간','최상위 리그에서 자리를 잡기까지의 도전 자체가 소중한 기록이다.','school',m=>m.seasons===0],
+    ['steady','나만의 야구 인생','화려한 수식어가 없어도 그라운드에 남긴 시간은 누구의 것도 아닌 자신의 이야기다.','retire',()=>true]
+  ]);
+  const ENDING_ACHIEVEMENTS=Object.freeze([
+    ['hof','명예의 전당',m=>m.hof],['war65','통산 WAR 65',m=>m.war>=65],['war30','통산 WAR 30',m=>m.war>=30],['peak','WAR 5 시즌',m=>m.peakWar>=5],['hr300','300홈런',m=>m.hr>=300],['hits2000','2,000안타',m=>m.hits>=2000],['wins100','100승',m=>m.wins>=100],['sv100','100세이브',m=>m.saves>=100],['k1500','1,500탈삼진',m=>m.ks>=1500],['champ','프로 우승',m=>m.titles>=1],['national','국제대회 메달',m=>m.medals>=1],['mlb','MLB 출장',m=>m.mlb>=1],['long','15시즌 생존',m=>m.seasons>=15],['club','한 구단 10시즌',m=>m.clubYears>=10],['comeback','부상 복귀 기록',m=>m.comebacks>=1],['service','군 복무 완료',m=>m.served],['family','가족과 함께',m=>m.family&&m.aff>=75],['mentor','후배를 위한 선택',m=>m.mentor>=1],['community','지역사회에 기여',m=>m.community],['stories','인연 5종 완결',m=>m.completed>=5],['fan','팬 호감도 85',m=>m.posts>0&&m.approval>=85],['sns','CLUBHOUSE 10개 게시물',m=>m.posts>=10],['money','현금 100억원',m=>m.money>=10000000000],['hardcore','하드코어 10시즌',m=>m.difficulty==='hardcore'&&m.seasons>=10]
+  ]);
+  function endingMetrics(){
+    const rows=S.career.filter(c=>['KBO','MLB'].includes(c.lg)), top=rows.filter(c=>c.majorSt?(c.majorSt.PA>0||c.majorSt.PG>0):['1군','메이저리그'].includes(c.level)), t=careerTotals(), L=S.lifeV2||{}, a=S.storyV1?.arcs||[], sns=S.snsV1, completed=k=>a.some(x=>x.key===k&&x.status==='complete'&&x.steps[1]?.choice===0), clubs=new Map();
+    for(const c of top){const key=rowTeamId(c)||c.team;if(!clubs.has(key))clubs.set(key,{years:new Set(),war:0});const v=clubs.get(key);v.years.add(c.year);v.war+=c.war||0;}
+    const best=[...clubs.values()].sort((a,b)=>b.years.size-a.years.size||b.war-a.war)[0], peak=top.slice().sort((a,b)=>(b.war||0)-(a.war||0)||a.year-b.year)[0];
+    return {difficulty:S.settings.careerDifficulty||'normal',hof:!!S.hof,war:t.war,seasons:new Set(top.map(c=>c.year)).size,mlb:new Set(top.filter(c=>c.lg==='MLB').map(c=>c.year)).size,mlbWar:top.filter(c=>c.lg==='MLB').reduce((v,c)=>v+(c.war||0),0),clubYears:best?.years.size||0,clubWar:best?.war||0,teams:clubs.size,fame:S.fame,titles:S.trophies.filter(v=>/한국시리즈 우승|월드시리즈 우승/.test(v)).length,medals:(L.national||[]).filter(n=>n.rank>=1&&n.rank<=3||n.rank==null&&/금메달|은메달|동메달/.test(n.result||'')).length,pa:t.PA,outs:t.OUTS,hr:t.HR,hits:t.H,wins:t.W,saves:t.SV,ks:t.PSO,injuries:S.injCount,comebacks:(L.album||[]).filter(v=>v.kind==='comeback'&&/재활|부상/.test(v.text)).length,mentor:['roots','junior','teammate'].filter(completed).length,family:!!S.spouse,familyStory:completed('family'),aff:S.spouse?S.rel[S.spouse]?.aff||0:0,community:completed('community'),fanStory:completed('fan')||completed('media'),posts:sns?.active?sns.nextId-1:0,approval:sns?.active?sns.approval:60,followers:sns?.active?sns.followers:0,completed:a.filter(x=>x.status==='complete').length,money:S.money,peakAge:peak?16+peak.year-2027:0,peakWar:peak?.war||0,pot:S.pot,served:S.militaryV1?.status==='done'&&['army','sangmu','sports'].includes(S.militaryV1.kind),returned:(L.album||[]).some(v=>v.kind==='comeback'&&/군 복무/.test(v.text))&&top.some(c=>c.year>2027+Math.floor((S.militaryV1?.end||0)/48))};
+  }
+  function classifyEnding(m){return {id:ENDINGS.find(e=>e[4](m))[0],achievements:ENDING_ACHIEVEMENTS.filter(e=>e[2](m)).map(e=>e[0])};}
+  function captureEnding(){const m=endingMetrics();return {version:1,year:S.year,age:S.age,metrics:m,...classifyEnding(m)};}
+  function endingInfo(){if(S.phase!=='RETIRED')return null;const v=S.endingV1||captureEnding(),e=ENDINGS.find(e=>e[0]===v.id);return {...v,title:e[1],description:e[2],image:e[3],badges:v.achievements.map(id=>ENDING_ACHIEVEMENTS.find(a=>a[0]===id)[1])};}
+  function endingValidate(x){if(!Object.hasOwn(x,'endingV1'))return true;const v=x.endingV1,m=v?.metrics;if(x.phase!=='RETIRED'||v?.version!==1||v.year!==x.year||v.age!==x.age||!m||typeof m!=='object'||Array.isArray(m)||m.difficulty!==(x.settings.careerDifficulty||'normal')||m.hof!==!!x.hof)return false;const bool=['hof','family','familyStory','community','fanStory','served','returned'],nums=['war','seasons','mlb','mlbWar','clubYears','clubWar','teams','fame','titles','medals','pa','outs','hr','hits','wins','saves','ks','injuries','comebacks','mentor','aff','posts','approval','followers','completed','money','peakAge','peakWar','pot'];if(!bool.every(k=>typeof m[k]==='boolean')||!nums.every(k=>typeof m[k]==='number'&&Number.isFinite(m[k])&&Math.abs(m[k])<=1e15))return false;const signed=['war','mlbWar','clubWar','peakWar','money'];if(!nums.every(k=>signed.includes(k)||m[k]>=0)||m.approval>100||m.fame>100||m.followers>5000000||m.completed>10||m.mentor>3||m.clubYears>m.seasons||m.mlb>m.seasons)return false;const r=classifyEnding(m);return v.id===r.id&&Array.isArray(v.achievements)&&JSON.stringify(v.achievements)===JSON.stringify(r.achievements);}
+
+  // Independent post-career timeline. The playing career remains an immutable snapshot.
+  const AFTER_JOBS=Object.freeze({rest:['가족과 여유로운 삶',0,0],academy:['유소년 아카데미',18000000,30000000],coach:['프로 코치',24000000,0],manager:['프로 감독',75000000,0],media:['해설위원',32000000,0],business:['스포츠 사업가',0,80000000],ambassador:['구단 홍보대사',18000000,0]});
+  const AFTER_ACTIONS=Object.freeze({work:'직업에 집중',network:'인맥과 교류',family:'가족과 휴식',fans:'팬들과 소통',study:'전문 역량 개발'});
+  function afterInitial(m,id){return {version:1,quarter:0,job:'rest',team:null,cash:Math.round(m.money),reputation:clamp(Math.round(m.fame*.45+(m.posts?m.approval:60)*.35+(m.hof?15:0)),0,100),network:clamp(15+m.mentor*12+m.completed*3+m.clubYears*2+(id==='franchise'?10:0),0,100),skill:clamp(15+m.seasons*2+m.mentor*5+(m.hof?12:0),0,100),energy:85,family:m.family?clamp(m.aff,0,100):65,followers:m.followers,tenure:0,history:[]};}
+  function afterOffers(a,m,id){const result=[];for(const [key,[name,base,cost]] of Object.entries(AFTER_JOBS)){let reason='';if(key==='coach'&&a.skill<35&&a.network<45)reason='지도 역량 35 또는 인맥 45 필요';if(key==='manager'&&(!(a.skill>=65&&a.network>=55&&(a.job==='coach'&&a.tenure>=4||m.hof||id==='franchise'))&&a.job!=='manager'))reason='지도 역량 65·인맥 55 및 코치 1년 또는 레전드 경력 필요';if(key==='media'&&a.reputation<40&&a.followers<10000)reason='평판 40 또는 팔로워 1만 필요';if(key==='ambassador'&&!(m.clubYears>=5&&a.reputation>=50))reason='한 구단 5시즌 및 평판 50 필요';if(cost&&a.job!==key&&a.cash<cost)reason='창업 자금 부족';const salary=Math.round(base*(.65+a.skill/200+a.reputation/300+(m.hof?.12:0))/100000)*100000;result.push({key,name,salary,cost:a.job===key?0:cost,reason});}return result;}
+  function afterInfo(){if(S.phase!=='RETIRED')return null;const e=endingInfo(),a=S.afterV1||afterInitial(e.metrics,e.id);return {...a,age:e.age+Math.floor(a.quarter/4),year:e.year+Math.floor(a.quarter/4),season:a.quarter%4+1,finished:a.quarter>=Math.min(120,(90-e.age)*4),offers:afterOffers(a,e.metrics,e.id)};}
+  function afterTransition(a,m,id,job,action,team,age){const o=afterOffers(a,m,id).find(v=>v.key===job);if(!o||o.reason||!Object.hasOwn(AFTER_ACTIONS,action)||a.quarter>=Math.min(120,(90-age)*4))throw Error('선택할 수 없는 진로 또는 활동입니다.');const club=['coach','manager','ambassador'].includes(job);if(club?!KBO_TEAMS.some(t=>t.id===team):team!==null)throw Error('소속 구단 오류');if(a.job===job&&a.team!==team)throw Error('현재 계약 중에는 구단을 변경할 수 없습니다.');const q=a.quarter+1,changed=a.job!==job;const r=faUnit('after|'+id+'|'+m.war+'|'+q+'|'+job+'|'+action+'|'+team);let income=o.salary,expense=(m.family?6500000:4000000)+o.cost,rep=0,net=0,skill=0,energy=0,family=0,followers=0,note='';if(job==='business'||job==='academy'){const scale=job==='business'?34000000:15000000;income=Math.round(scale*(.35+a.reputation/100+a.network/150)*(action==='work'?1.25:1)*(.5+r)*(.5+a.energy/160));expense+=job==='business'?28000000:12000000;note=income>expense?'운영 수익이 발생했다.':'운영 비용 부담이 커졌다.';}else if(job==='manager'){const wins=Math.round(clamp(.34+a.skill/450+a.network/750+(r-.5)*.18,.25,.75)*36);rep+=wins>=20?4:wins<=14?-4:0;note=`가상 분기 팀 성적 ${wins}승 ${36-wins}패.`;}else if(job==='coach'){skill+=2;note='선수들을 지도하며 현장 경험을 쌓았다.';}else if(job==='media'){rep+=r>.35?2:-2;followers+=Math.round(100+r*1200);note=r>.35?'해설이 좋은 반응을 얻었다.':'해설에 아쉬운 반응도 있었다.';}else if(job==='ambassador'){rep+=2;note='구단 행사와 팬 미팅에 참여했다.';}else note=job==='rest'?'가족과 여유로운 시간을 보냈다.':'새로운 진로에 적응했다.';if(action==='work'){skill+=3;energy-=12;family-=2;income=Math.round(income*1.08);}if(action==='network'){net+=6;energy-=5;expense+=1000000;}if(action==='family'){family+=5;energy+=18;income=Math.round(income*.85);}if(action==='fans'){rep+=4;followers+=Math.round(300+r*1700+a.followers*.002);energy-=4;}if(action==='study'){skill+=7;expense+=2000000;energy-=5;}if(job==='rest'){energy+=6;family+=1;}if(a.energy<25){rep-=2;income=Math.round(income*.85);}const cash=a.cash+income-expense;return {...a,quarter:q,job,team,cash,reputation:clamp(a.reputation+rep,0,100),network:clamp(a.network+net,0,100),skill:clamp(a.skill+skill,0,100),energy:clamp(a.energy+energy,0,100),family:clamp(a.family+family,0,100),followers:clamp(a.followers+followers,0,5000000),tenure:changed?1:a.tenure+1,history:a.history.concat({q,job,team,action,income,expense,cash,note})};}
+  function afterAdvance(job,action,team=null){if(S.phase!=='RETIRED')return {ok:false,error:'은퇴 이후에만 가능합니다.'};const e=endingInfo(),old=S.afterV1;try{S.afterV1=afterTransition(old||afterInitial(e.metrics,e.id),e.metrics,e.id,job,action,team,e.age);if(!save()){if(old)S.afterV1=old;else delete S.afterV1;return {ok:false,error:'저장 실패 · 이번 분기를 취소했습니다.'};}return {ok:true,result:S.afterV1.history.at(-1)};}catch(err){return {ok:false,error:err.message};}}
+  function afterValidate(x){if(!Object.hasOwn(x,'afterV1'))return true;const a=x.afterV1,e=x.endingV1;if(x.phase!=='RETIRED'||!e||!a||a.version!==1||!Array.isArray(a.history)||a.history.length>120||a.quarter!==a.history.length)return false;try{let b=afterInitial(e.metrics,e.id);for(const h of a.history){b=afterTransition(b,e.metrics,e.id,h.job,h.action,h.team,e.age);if(JSON.stringify(b.history.at(-1))!==JSON.stringify(h))return false;}return Object.keys(b).every(k=>JSON.stringify(b[k])===JSON.stringify(a[k]))&&Object.keys(a).length===Object.keys(b).length;}catch{return false;}}
+
   function retire() {
     memoryMoment("retire", "현역 은퇴를 선언했다.", "retire");
     const b=brandState(),a=brandInfo();if(a.franchise){const honor=a.legend?'영구결번 기념':'구단 은퇴식';const key=S.team+' '+honor;if(!b.honors.includes(key)){b.honors.push(key);S.awards.push(`${S.year} ${teamInfo(S.team).name} ${honor}`);actualNews(`${S.name}, ${honor}`, '한 구단에서 쌓은 커리어와 팬들의 지지를 기념한다.','retire');}}
@@ -3777,6 +3900,7 @@ B: Cal Raleigh(1996)`;
     const peak7 = wars.slice(0,7).reduce((a,b)=>a+b,0);
     // Fictional career award, not the rules of an actual Hall of Fame.
     S.hof = rows.length >= 10 && total >= 65 && peak7 >= 35 && wars.filter(w=>w>=5).length >= 4;
+    S.endingV1=captureEnding();
   }
   function careerTotals() {
     const pro = S.career.filter((c) => c.lg === 'KBO' || c.lg === 'MLB');
@@ -3797,7 +3921,7 @@ B: Cal Raleigh(1996)`;
   }
 
   return {
-    get S() { return S; }, slotList,selectSlot,slotBackup,allBackup,inspectAll,restoreAll,restoreToSlot,deleteSlot, draftOutlook, brandInfo, npcBrand, militaryInfo, militaryLabel, npcWorld, npcRetiredList, npcRoster, npcPower, npcDepth, npcCompHistory, npcSnapshotName, faEligibility, faProfile, faComp, faGradeFor, strategyInfo, quietNotice, noticeInbox, collectNotices, seasonEndWeek, autoSeasonTarget, autoTargetReached, npcLeaders, faYears, careerLife, chapter, archiveCareer, archives, actualNews, newGame, save, load, inspectBackup, restoreBackup, hasSave, wipe, rollTalent,
+    get S() { return S; }, AFTER_JOBS, AFTER_ACTIONS, afterInfo, afterAdvance, endingInfo, storyInfo,storyEvent, SNS_KINDS,SNS_REPLIES,snsInfo,snsSources,snsPost,snsRespond, DIFFICULTIES,difficulty, slotList,selectSlot,slotBackup,allBackup,inspectAll,restoreAll,restoreToSlot,deleteSlot, draftOutlook, brandInfo, npcBrand, militaryInfo, militaryLabel, npcWorld, npcRetiredList, npcRoster, npcPower, npcDepth, npcCompHistory, npcSnapshotName, faEligibility, faProfile, faComp, faGradeFor, strategyInfo, quietNotice, noticeInbox, collectNotices, seasonEndWeek, autoSeasonTarget, autoTargetReached, npcLeaders, faYears, careerLife, chapter, archiveCareer, archives, actualNews, newGame, save, load, inspectBackup, restoreBackup, hasSave, wipe, rollTalent,
     won, usd, grade, dateStr, ovr, batOVR, pitOVR, velScore, repScore, affiliation, myColors, teamInfo, roleLabel, batRole, pitRole,
     setRoster, rosterText, rosterInfo, estRanks, awardBadges, spendInfo, toggleStaff, buyFacility, doGive, campInfo, setCamp, campActive, campNeedsPlan, requestState, requestTrade, requestPosting, negotiate, negoChance, clauseText, previewDemand: applyDemand, fallbackOffer, actions, trainingList, planWeek, finishWeek, keyPlayOptions, applyKeyResult, preSimFinal, playerForPlay, makeOppPitcher, makeOppBatter,
     resolve, standings, inRegular, isOffseason, league, seasonCfg, fmtAvg, fmtOps, fmtEra, fmtIp, war, seasonSummary, careerTotals,
