@@ -99,8 +99,8 @@ const Game = (() => {
     DH: { name: '지명타자', def: 0, arm: 0, spd: 0.06, adj: -1.5 },
   };
   function fpos() { return FPOS[(S && S.fpos) || 'RF']; }
-  function batOVR(b = S.bat) {
-    const f = fpos();
+  function batOVR(b = S.bat, position = S.fpos) {
+    const f = FPOS[position] || FPOS.RF;
     const rest = 1 - f.def - f.arm - f.spd;
     return Math.round(b.con * rest * 0.42 + b.pow * rest * 0.37 + b.eye * rest * 0.21 + b.spd * f.spd + b.def * f.def + b.arm * f.arm);
   }
@@ -457,6 +457,8 @@ const Game = (() => {
       need(fields(x,['pot','fat','mental','fame','money','service','mlbService','levelWeeks','topWeeks','injury','injCount','rot'])&&fields(x.bat,['con','pow','eye','spd','def','arm'])&&fields(x.pit,['vel','ctl','stf','sta'])&&fields(x.caps,['con','pow','eye','spd','def','arm','vel','ctl','stf','sta'])&&obj(x.pit.pitches)&&Object.entries(x.pit.pitches).every(([k,v])=>(k==='FF'||PITCH_ORDER.includes(k))&&num(v)&&v>=1&&v<=7)&&x.pit.pitches.FF,'선수 능력치 또는 구종 데이터가 잘못되었습니다.');
       need(stats(x.st)&&Array.isArray(x.career)&&x.career.every(c=>obj(c)&&int(c.year,2027,2200)&&stats(c.st)&&(!('war'in c)||num(c.war)))&&strs(x.awards)&&strs(x.trophies)&&Array.isArray(x.log)&&x.log.every(l=>obj(l)&&typeof l.d==='string'&&typeof l.t==='string'),'경기 기록이 잘못되었습니다.');
       need(['rel','flags','hs','teams','teamRec','contactWeek','lastDate','settings','stats'].every(k=>obj(x[k]))&&int(x.stats.weeks,0,20000)&&Array.isArray(x.recent),'게임 상태 정보가 누락되었습니다.');
+      need(talkValidate(x),'대화 이력이 잘못되었습니다.');
+      need(phoneValidate(x),'스마트폰 저장 데이터가 잘못되었습니다.');
       if(Object.hasOwn(x,'snsV1')){const a=x.snsV1;const txt=(v,n)=>typeof v==='string'&&v.length>0&&v.length<=n;const eventKey=v=>typeof v==='string'&&/^e[0-9]{1,10}$/.test(v);need(obj(a)&&a.version===1&&typeof a.active==='boolean'&&int(a.followers,0,5000000)&&int(a.approval,0,100)&&int(a.lastPost,-1,x.stats.weeks)&&int(a.lastReply,-1,x.stats.weeks)&&int(a.lastTick,-1,x.stats.weeks)&&int(a.nextId,1,20002)&&Array.isArray(a.used)&&a.used.length<=20001&&a.used.every(eventKey)&&new Set(a.used).size===a.used.length&&Array.isArray(a.posts)&&a.posts.length<=100,'SNS 저장 형식 오류');need(a.posts.every((p,i)=>obj(p)&&int(p.id,1,a.nextId-1)&&(!i||p.id<a.posts[i-1].id&&p.week<a.posts[i-1].week)&&int(p.week,0,x.stats.weeks)&&txt(p.date,60)&&Object.hasOwn(SNS_KINDS,p.kind)&&(p.source===null||eventKey(p.source)&&a.used.includes(p.source))&&txt(p.text,280)&&(p.image===null||SNS_IMAGES.includes(p.image))&&int(p.likes,0,5000000)&&int(p.count,0,5000000)&&int(p.critic,0,p.count)&&Array.isArray(p.comments)&&p.comments.length<=6&&p.comments.length<=p.count&&p.comments.every(c=>obj(c)&&txt(c.user,50)&&txt(c.text,280)&&typeof c.negative==='boolean'&&int(c.likes,0,5000000))&&(p.response===null||Object.hasOwn(SNS_REPLIES,p.response))),'SNS 게시물 데이터 오류');need(a.active?(a.posts.length>0&&a.lastPost===a.posts[0].week&&a.nextId===a.posts[0].id+1):(!a.posts.length&&!a.used.length&&a.lastPost===-1&&a.nextId===1),'SNS 기록 불일치');}
       if(Object.hasOwn(x.settings,'careerDifficulty'))need(typeof x.settings.careerDifficulty==='string'&&Object.hasOwn(DIFFICULTIES,x.settings.careerDifficulty),'난이도 설정 오류');
       if(x.settings.nameModes!=null)need(obj(x.settings.nameModes)&&['teams','players'].every(k=>['real','fiction'].includes(x.settings.nameModes[k])),'명칭 설정 오류');
@@ -469,7 +471,8 @@ const Game = (() => {
         const period=p=>obj(p)&&txt(p.name)&&['team','#868e96','#12b886','#7048e8','#e5484d','#f08c00','#339af0'].includes(p.color);
         need(Array.isArray(x.weekReportsV1)&&x.weekReportsV1.length<=4&&x.weekReportsV1.every((e,i)=>obj(e)&&int(e.seq,1,x.stats.weeks)&&(!i||e.seq<x.weekReportsV1[i-1].seq)&&obj(e.report)&&txt(e.report.title)&&stats(e.report.week)&&period(e.report.period)&&Array.isArray(e.report.games)&&e.report.games.length<=30&&e.report.games.every(game)&&Array.isArray(e.report.series)&&e.report.series.length<=20&&e.report.series.every(v=>obj(v)&&txt(v.opp)&&txt(v.when)&&txt(v.tag)&&typeof v.home==='boolean'&&int(v.w,0,30)&&int(v.l,0,30))&&['gains','lines','events'].every(k=>strs2(e.report[k]))&&Array.isArray(e.report.reportNews)&&e.report.reportNews.length<=100&&e.report.reportNews.every(article)&&Array.isArray(e.report.reportNotices)&&e.report.reportNotices.length<=100&&e.report.reportNotices.every(notice)&&e.report.anim==null&&e.report.tally==null&&e.report.dateLine==null),'최근 주간 결과 데이터가 잘못되었습니다.');
       }
-      need(Array.isArray(x.pending)&&x.pending.every(e=>obj(e)&&['allstar','breakup','campPlan','choice','story','draft','draftWait','draftReveal','fa','faDeclare','forcedRetire','herCall','militaryChoice','sponsorOffer','extensionOffer','indyAsk','indyEnd','invest','love','meet','msg','nego','obsCrisis','obsStart','obsess','optout','parents','path','posting','retireAsk','trade','traded','tryout','undrafted','unidraft','wedding'].includes(e.type)&&obj(e.data)),'대기 이벤트가 잘못되었습니다.');
+      need(Array.isArray(x.pending)&&x.pending.every(e=>obj(e)&&['allstar','breakup','campPlan','choice','story','positionOffer','draft','draftWait','draftReveal','fa','faDeclare','forcedRetire','herCall','militaryChoice','sponsorOffer','extensionOffer','indyAsk','indyEnd','invest','love','meet','msg','nego','obsCrisis','obsStart','obsess','optout','parents','path','posting','retireAsk','trade','traded','tryout','undrafted','unidraft','wedding'].includes(e.type)&&obj(e.data)),'대기 이벤트가 잘못되었습니다.');
+      need(positionValidate(x),'포지션 전향 기록이 잘못되었습니다.');
       need(storyValidate(x),'연속 스토리 데이터가 잘못되었습니다.');
       need(endingValidate(x),'커리어 엔딩 데이터가 잘못되었습니다.');
       need(afterValidate(x),'은퇴 이후 커리어 데이터가 잘못되었습니다.');
@@ -1574,6 +1577,7 @@ C: Cal Raleigh(1996)`;
     // Historical summaries omit animation and private date scenes; live results are unchanged.
     S.weekReportsV1 = [{seq:S.stats.weeks, report:savedReport}, ...(S.weekReportsV1 || []).filter(x=>x.seq!==S.stats.weeks)].slice(0,4);
     snsTick();
+    phoneTick();
     rep.saved = save();
     return rep;
   }
@@ -1926,6 +1930,7 @@ C: Cal Raleigh(1996)`;
     nationalMilitaryTick();
     brandTick();
     militaryOffer();
+    if(!wasServing)positionOfferTick();
   }
   function newYear() {
     S.year++; S.age++;
@@ -2816,40 +2821,146 @@ C: Cal Raleigh(1996)`;
     if (S.recent && S.recent.length >= 3) { const p = perfAvg(); if (p < -0.3) return 'slump'; if (p > 1.3) return 'win'; }
     return null;
   }
-  function talkTopics(id, n, place) {
-    const tier = talkTier(id);
-    const casual = tier >= 4;
-    if (place) {
-      const pt = (casual ? DATE_TALK : DATE_TALK_P)[place] || DATE_TALK[place];
-      return [pt, pick(DATE_END[casual ? 'c' : 'p'])].filter(Boolean).map((t) => ({ q: t.q, a: t.a }));
+  // v4.0.2: each entry has authored formal/intimate lines, four response styles,
+  // and a stable key. Context conditions are evaluated against the player's actual career.
+  const TALK_SCENES=[
+    ['routine','daily',1,7,null,null,'오늘 하루 중 가장 좋았던 순간이 뭐였어요?|오늘 하루 중 가장 좋았던 순간이 뭐였어?',[
+      ['연락할 시간이 생긴 지금이요|너랑 연락하는 지금','그 말을 들으니 제 하루도 좋아지네요.|나도 방금 하루가 좋아졌어.',3],['훈련에서 막히던 걸 해결했어요|훈련에서 막히던 걸 해결했어','작은 성취도 축하해야죠.|오늘 잘 버텼네.',2],['별일 없었어요. 그쪽은요?|별일 없었어. 넌?','저는 조금 여유가 생겨서 산책했어요.|나는 잠깐 걸었어. 좋더라.',2],['아직 잘 모르겠어요. 조금 쉬고 싶어요|아직 모르겠어. 조금 쉬고 싶어','그럴 때도 있죠. 편히 쉬어요.|그래, 푹 쉬어.',1]]],
+    ['music','daily',1,7,null,null,'요즘 즐겨 듣는 노래가 있어요?|요즘 즐겨 듣는 노래 있어?',[
+      ['서로 한 곡씩 추천해요|서로 한 곡씩 추천하자','좋아요. 출근길에 들을게요.|우리 플레이리스트 만들자.',3],['잔잔한 음악을 찾아 듣죠|잔잔한 음악을 찾아 들어','그럼 밤에 듣기 좋은 곡을 보내볼게요.|이따 한 곡 보내줄게.',2],['경기장 응원가만 떠올라요|경기장 응원가밖에 안 떠올라','직업병이네요. 같이 다른 음악도 찾아봐요.|직업병이다. 내가 새 곡 추천할게.',1],['요즘은 조용한 게 좋아요|요즘은 조용한 게 좋아','그것도 충분히 좋아요.|조용한 시간도 필요하지.',1]]],
+    ['weekend','daily',1,7,null,null,'쉬는 날 하루가 생긴다면 어디 가고 싶어요?|쉬는 날 하루 생기면 어디 가고 싶어?',[
+      ['사람 적은 곳을 걷고 싶어요|사람 적은 곳 걷고 싶어','천천히 걸으며 얘기하면 좋겠어요.|좋아, 느리게 걸어보자.',3],['새로운 맛집을 찾아봐요|새로운 맛집 찾아보자','제가 후보를 몇 군데 찾아볼게요.|내가 후보 찾아볼게.',2],['야구 말고 새로운 취미를 해 보고 싶어요|야구 말고 새 취미 해보고 싶어','같이 배우면 더 재밌겠네요.|뭐든 같이 배우자.',3],['집에서 완전히 쉬고 싶어요|집에서 완전히 쉬고 싶어','쉬는 날은 그렇게 써도 되죠.|푹 쉬는 것도 계획이지.',1]]],
+    ['childhood','daily',1,7,null,null,'어릴 때 야구 말고 좋아했던 게 있었어요?|어릴 때 야구 말고 좋아했던 게 있었어?',[
+      ['친구들과 놀이터에서 놀았어요|친구들이랑 놀이터에서 놀았어','그때 이야기 더 듣고 싶네요.|어린 시절 사진 궁금하다.',3],['그림이나 음악을 좋아했어요|그림이나 음악 좋아했어','의외네요. 지금도 해 봐요.|몰랐던 모습이네.',2],['거의 야구뿐이었어요|거의 야구뿐이었어','오래 좋아한 일이 있다는 게 멋져요.|그 꿈을 오래 지켰네.',2],['그 얘기는 나중에 해도 될까요?|그 얘기는 나중에 해도 돼?','물론이죠. 편할 때 말해요.|응, 괜찮아.',0]]],
+    ['privacy','relationship',2,7,null,'fame','온라인에 개인 일상을 올리는 건 어떻게 생각해요?|온라인에 우리 일상 올리는 것 어떻게 생각해?',[
+      ['서로 동의한 것만 공개해요|서로 동의한 것만 공개하자','좋아요. 사생활은 우리가 정해요.|마음 놓인다. 같이 결정하자.',3],['야구 소식만 올리고 싶어요|야구 소식만 올리고 싶어','그게 더 편하다면 존중해요.|응, 우리 시간은 우리끼리.',2],['팬들과 소통할 때 가끔 얘기할래요|팬들과 소통할 때 가끔 얘기하고 싶어','그 전에 한 번만 물어봐 주세요.|그 전에 나한테 물어봐 줘.',1],['그냥 상황에 따라 정하고 싶어요|그때그때 정하고 싶어','기준을 미리 정하면 좋겠어요.|조금 불안하네. 기준을 정하자.',0]]],
+    ['slump','career',1,7,null,'slump','요즘 경기가 마음처럼 안 풀리는 것 같아요. 어떤 게 가장 힘들어요?|요즘 경기 마음처럼 안 풀리지. 뭐가 가장 힘들어?',[
+      ['결과보다 과정에 집중해 보려고요|결과보다 과정에 집중할래','잘한 점도 함께 기억해요.|좋아, 나도 그 과정 응원할게.',3,{mental:2}],['조금 들어줬으면 해요|조금 들어줬으면 해','괜찮아요. 판단하지 않고 들을게요.|얼마든지 들어줄게.',3,{mental:2}],['혼자 정리할 시간이 필요해요|혼자 정리할 시간이 필요해','알겠어요. 준비되면 연락해요.|응, 기다릴게.',1],['당분간 경기 얘기는 피하고 싶어요|당분간 경기 얘기는 피하고 싶어','그럼 다른 얘기 해요.|그래, 다른 얘기 하자.',2]]],
+    ['injury','career',1,7,null,'injury','몸 상태는 좀 어때요? 마음도 걱정되네요.|몸은 좀 어때? 마음도 걱정돼.',[
+      ['회복 일정대로 천천히 가려고요|회복 일정대로 천천히 갈래','성급해하지 않는 게 좋겠어요.|그래, 서두르지 말자.',3,{mental:2}],['기분이 가라앉을 때 연락해도 돼요?|힘들 때 연락해도 돼?','부담 갖지 말고 연락해요.|언제든 연락해.',3],['일단 쉬면서 생각해 볼게요|일단 쉬면서 생각할게','편히 쉬어요. 기다릴게요.|응, 편히 쉬어.',2],['지금은 다른 얘기가 듣고 싶어요|지금은 다른 얘기 듣고 싶어','좋아요. 가벼운 얘기부터 해요.|좋아, 기분 전환하자.',1]]],
+    ['win','career',1,7,null,'win','최근 경기에서 좋은 순간이 있었죠. 가장 기억에 남는 장면은요?|최근 경기 좋았잖아. 가장 기억에 남는 장면은?',[
+      ['동료들이 함께 기뻐해 준 순간이요|동료들이 같이 기뻐해 준 순간','그런 팀이 있다는 게 든든하겠어요.|좋은 동료들이네.',3],['연습한 게 결과로 나온 순간이요|연습한 게 결과로 나온 순간','그동안의 노력이 빛났네요.|그동안 고생 많았어.',3],['팬들이 응원해 준 순간이요|팬들이 응원해 준 순간','그 마음도 오래 기억하겠네요.|팬들도 오래 기억할 거야.',2],['아직 다음 경기가 더 중요해요|아직 다음 경기가 더 중요해','그래도 오늘은 조금 기뻐해요.|오늘만큼은 기뻐해도 돼.',1]]],
+    ['off','career',1,7,null,'off','시즌 외 기간에는 어떤 목표를 이루고 싶어요?|비시즌에는 어떤 목표 이루고 싶어?',[
+      ['몸과 마음을 재정비하고 싶어요|몸과 마음 재정비할래','쉬는 것도 중요한 준비죠.|잘 쉬고 건강하게 돌아가자.',3],['새로운 기술을 익혀 보고 싶어요|새 기술 익혀보고 싶어','어떤 기술인지 나중에 알려줘요.|나중에 나한테도 보여줘.',2],['가족과 시간을 보내고 싶어요|가족과 시간 보내고 싶어','오래 못 만났다면 좋은 기회네요.|좋은 계획이다.',3],['일단 계획을 비워두려고요|일단 계획 비워두려고','여유도 필요하니까요.|좋아, 숨 돌리자.',1]]],
+    ['move','career',2,7,null,'transfer','다른 구단이나 해외에서 제안이 오면 어떤 기준으로 결정할 거예요?|다른 구단이나 해외에서 제안이 오면 어떤 기준으로 정할 거야?',[
+      ['경력과 생활을 함께 생각할 거예요|경력과 생활 함께 생각할 거야','현실적으로 좋은 기준 같아요.|같이 현실적으로 생각하자.',3],['성장할 기회를 가장 중요하게 봐요|성장할 기회를 가장 중요하게 봐','꿈도 중요하죠. 충분히 고민해요.|네 꿈도 중요해.',2],['가까운 사람과 상의할 거예요|가까운 사람과 상의할 거야','혼자 결정할 필요 없어요.|네 편이 되어 줄게.',3],['제 결정이니 혼자 생각할래요|내 결정이니 혼자 생각할래','결정은 존중해요. 필요하면 이야기해요.|존중할게. 필요하면 얘기해.',1]]],
+    ['boundaries','relationship',3,7,null,null,'서로 바쁜 날엔 연락을 어떤 식으로 하면 좋을까요?|서로 바쁜 날엔 연락을 어떻게 하면 좋을까?',[
+      ['짧게라도 미리 상황을 알려요|짧게라도 미리 상황 알려주자','그러면 기다리는 동안 덜 걱정되겠어요.|그럼 나도 덜 걱정할 것 같아.',3],['시간을 정해서 연락해요|시간 정해서 연락하자','서로 부담 없는 시간으로 정해요.|서로 편한 시간 정하자.',3],['바쁘면 다음 날 연락해도 괜찮아요|바쁘면 다음 날 연락해도 괜찮아','서로 믿는 게 먼저겠네요.|우리 믿고 여유 갖자.',2],['정해 두는 건 조금 부담스러워요|정해 두는 건 조금 부담스러워','그럼 서로 편한 방법을 찾아봐요.|그럼 강요하지 말고 찾아보자.',1]]],
+    ['misunderstand','relationship',4,7,null,null,'어제 답장이 늦어서 조금 서운했어. 무슨 일 있었어?|어제 답장이 늦어서 조금 서운했어. 무슨 일 있었어?',[
+      ['미안해, 앞으로 늦으면 미리 말할게|미안해, 앞으로 늦으면 미리 말할게','그 말 들으니 마음이 풀려.|그 말 들으니 마음이 풀려.',3],['네 마음 이해해. 서로 일정 공유하자|네 마음 이해해. 서로 일정 공유하자','좋아, 부담 없이 알려주자.|좋아, 부담 없이 알려주자.',3],['훈련 때문에 정신이 없었어|훈련 때문에 정신이 없었어','그랬구나. 다음엔 한마디만 해줘.|그랬구나. 다음엔 한마디만 해줘.',1],['그 정도는 이해해 줘야지|그 정도는 이해해 줘야지','이해는 하지만 내 감정도 들어줬으면 해.|이해는 하지만 내 감정도 들어줬으면 해.',-1]]],
+    ['future','relationship',4,7,null,null,'몇 년 뒤 우리의 일상은 어떤 모습이면 좋을까?|몇 년 뒤 우리 일상은 어떤 모습이면 좋을까?',[
+      ['각자 일도 하고 주말엔 같이 쉬는 삶|각자 일도 하고 주말엔 같이 쉬는 삶','작지만 안정적인 일상이 좋다.|작지만 안정적인 일상이 좋다.',3],['새로운 도시에서 함께 살아보는 것도 좋지|새로운 도시에서 함께 살아보는 것도 좋지','꿈을 꿔 보는 건 즐겁네.|꿈을 꿔 보는 건 즐겁네.',2],['서로의 꿈을 응원하는 관계로 남자|서로의 꿈을 응원하는 관계로 남자','그게 제일 중요해.|그게 제일 중요해.',3],['아직은 지금을 즐기고 싶어|아직은 지금을 즐기고 싶어','그래, 급할 건 없지.|그래, 급할 건 없지.',1]]],
+    ['engaged','family',5,6,null,null,'결혼 준비에서 가장 중요하게 생각하는 건 뭐야?|결혼 준비에서 가장 중요하게 생각하는 건 뭐야?',[
+      ['둘 다 부담 없는 규모로 함께 정하자|둘 다 부담 없는 규모로 함께 정하자','우리 속도대로 준비하자.|우리 속도대로 준비하자.',3],['양가 가족과 먼저 상의하자|양가 가족과 먼저 상의하자','좋아, 서로 의견을 들어보자.|좋아, 서로 의견을 들어보자.',2],['일정과 예산부터 맞춰보자|일정과 예산부터 맞춰보자','현실적인 계획이 있으면 마음이 편할 것 같아.|현실적인 계획이 있으면 마음이 편할 것 같아.',3],['지금 시즌을 마친 뒤 얘기하자|지금 시즌을 마친 뒤 얘기하자','좋아. 그때 구체적으로 정하자.|좋아. 그때 구체적으로 정하자.',1]]],
+    ['home','family',6,6,null,null,'우리 집에서 각자 맡을 일을 조금 나눠보면 어때?|우리 집에서 각자 맡을 일을 조금 나눠보면 어때?',[
+      ['내가 쉬는 날 밀린 집안일을 맡을게|내가 쉬는 날 밀린 집안일을 맡을게','그럼 나도 일정 공유할게.|그럼 나도 일정 공유할게.',3],['서로 편한 일을 기준으로 나누자|서로 편한 일을 기준으로 나누자','부담이 한쪽에 쏠리지 않으면 좋겠다.|부담이 한쪽에 쏠리지 않으면 좋겠다.',3],['바쁠 땐 외부 도움도 알아보자|바쁠 땐 외부 도움도 알아보자','필요하면 예산 안에서 찾아보자.|필요하면 예산 안에서 찾아보자.',2],['나중에 여유 있을 때 얘기하자|나중에 여유 있을 때 얘기하자','좋아, 다만 잊지는 말아 줘.|좋아, 다만 잊지는 말아 줘.',1]]],
+    ['minji-menu','personal',1,7,'minji',null,'새 디저트 메뉴를 고민 중인데, 어떤 손님을 떠올리면 좋을까요?|새 디저트 메뉴 고민 중인데 어떤 손님 떠올리면 좋을까?',[
+      ['운동 끝나고 들르는 사람들요|운동 끝나고 들르는 사람들','든든한 메뉴를 생각해 봐야겠어요.|든든한 메뉴 생각해 볼게.',3],['단골들이 좋아하는 맛이요|단골이 좋아하는 맛','역시 손님 마음부터 봐야겠죠.|역시 단골 마음부터 봐야지.',3],['계절 한정으로 만들어봐요|계절 한정으로 만들어봐','재밌겠네요. 시식 부탁해요.|재밌겠다. 시식해 줘.',2],['저는 메뉴보다 분위기가 좋아요|난 메뉴보다 분위기가 좋아','그 말도 참고할게요.|그 말도 참고할게.',1]]],
+    ['chaerin-stage','personal',1,7,'chaerin',null,'새 응원 공연을 준비 중인데 조금 긴장돼요.|새 응원 공연 준비 중인데 조금 긴장돼.',[
+      ['연습한 만큼 잘 될 거예요|연습한 만큼 잘 될 거야','선수에게 응원받으니 힘이 나네요.|네가 응원하니 힘난다.',3],['어떤 부분이 어려워요?|어떤 부분이 어려워?','동작을 맞추는 게 제일 어려워요.|동작 맞추는 게 제일 어려워.',3],['재밌게 즐기면 좋겠어요|재밌게 즐기면 좋겠어','처음 마음을 기억해야겠네요.|처음 마음 기억해야지.',2],['끝나고 쉬는 계획부터 세워요|끝나고 쉬는 계획부터 세워','그것도 좋은 생각이에요.|그것도 좋은 생각이다.',2]]],
+    ['jisu-broadcast','personal',1,7,'jisu',null,'오늘 방송에서 예상 못한 질문이 나와서 당황했어요.|오늘 방송에서 예상 못한 질문이 나와서 당황했어.',[
+      ['그 순간 어떻게 대처했어요?|그때 어떻게 대처했어?','일단 침착하게 다음 질문으로 넘겼어요.|침착하게 다음 질문으로 넘겼지.',3],['준비해 온 실력이 있으니 괜찮아요|준비해 온 실력 있으니 괜찮아','그 말 덕분에 자신감이 생겨요.|자신감이 생긴다.',3],['실수도 배움이죠|실수도 배움이지','다음에는 더 자연스럽게 할 수 있겠죠.|다음에는 더 자연스럽게 할게.',2],['이제 방송 말고 쉬는 얘기해요|이제 방송 말고 쉬는 얘기하자','좋아요. 머리를 식히고 싶었어요.|좋아, 머리 좀 식히고 싶었어.',2]]],
+    ['seoyun-work','personal',1,7,'seoyun',null,'오늘 재활하던 분이 목표를 이뤄서 기뻤어요.|오늘 재활하던 분이 목표 이뤄서 기뻤어.',[
+      ['보람이 크겠어요|보람이 크겠다','이런 날 때문에 이 일을 해요.|이런 날 때문에 이 일을 하지.',3],['그 과정에서 가장 좋았던 건요?|과정에서 가장 좋았던 건?','포기하지 않는 모습을 본 거죠.|포기하지 않는 모습을 본 거지.',3],['오늘은 스스로도 축하해요|오늘은 스스로도 축하해','작은 선물이라도 사야겠네요.|작은 선물이라도 사야겠다.',2],['이제 그쪽도 쉬어요|이제 너도 쉬어','맞아요. 저도 회복이 필요하죠.|맞아, 나도 회복이 필요하지.',2]]],
+    ['ella-culture','personal',1,7,'ella',null,'언어가 달라도 통하는 순간이 있더라고요. 그런 경험 있어요?|언어가 달라도 통하는 순간이 있더라. 그런 경험 있어?',[
+      ['팀 동료와 경기에서 호흡이 맞을 때요|팀 동료랑 경기에서 호흡 맞을 때','야구라는 공통 언어가 있네요.|야구라는 공통 언어가 있네.',3],['같이 식사할 때 자연스럽게 친해져요|같이 식사할 때 자연스럽게 친해져','음식은 정말 좋은 연결고리죠.|음식은 좋은 연결고리야.',3],['새로운 표현을 배우고 싶어요|새로운 표현을 배우고 싶어','한두 개씩 알려줄게요.|한두 개씩 알려줄게.',2],['아직 좀 어렵지만 적응 중이에요|아직 어렵지만 적응 중이야','천천히 해도 돼요.|천천히 해도 돼.',2]]],
+    ['distance','relationship',3,7,null,'away','원정이나 멀리 있는 동안에는 무엇이 제일 그리워요?|멀리 있을 때 뭐가 제일 그리워?',[
+      ['편하게 이야기할 사람요|편하게 얘기할 사람','멀리 있어도 대화는 할 수 있잖아요.|멀어도 대화는 할 수 있잖아.',3],['집밥과 익숙한 동네요|집밥과 익숙한 동네','돌아오면 맛있는 걸 먹어요.|돌아오면 맛있는 거 먹자.',2],['평소의 평온한 일상이요|평소의 평온한 일상','그 일상을 다시 만날 수 있을 거예요.|다시 돌아올 일상이니까.',3],['새로운 곳을 알아가는 중이에요|새로운 곳 알아가는 중이야','좋네요. 다음에 들려줘요.|좋다. 다음에 들려줘.',2]]],
+    ['retire-think','career',4,7,null,'late','선수 생활 이후에는 어떤 일을 해보고 싶어?|선수 생활 이후에는 어떤 일을 해보고 싶어?',[
+      ['후배 선수들을 돕고 싶어|후배 선수들을 돕고 싶어','네 경험을 나누면 많은 도움이 되겠다.|네 경험을 나누면 많은 도움이 되겠다.',3],['야구 밖에서 새 일을 배우고 싶어|야구 밖에서 새 일을 배우고 싶어','어떤 일이든 천천히 준비하자.|어떤 일이든 천천히 준비하자.',3],['당분간 가족과 쉬고 싶어|당분간 가족과 쉬고 싶어','그동안 못 보낸 시간도 있으니까.|그동안 못 보낸 시간도 있으니까.',2],['아직 현역에 집중하고 싶어|아직 현역에 집중하고 싶어','그래, 지금의 꿈도 존중해.|그래, 지금의 꿈도 존중해.',2]]],
+  ];
+  TALK_SCENES.push(
+    ['food','daily',1,7,null,null,'요즘 가장 먹고 싶은 음식은 뭐예요?|요즘 가장 먹고 싶은 음식 뭐야?',[
+      ['따뜻한 집밥이요|따뜻한 집밥','편안한 맛이 그리운가 봐요.|편안한 맛이 그립구나.',3],['새로운 메뉴를 먹어보고 싶어요|새로운 메뉴 먹고 싶어','같이 검색해 봐요.|같이 찾아보자.',2],['좋아하는 음식 하나를 추천해 줘요|좋아하는 음식 추천해 줘','제 단골집이 하나 있어요.|내 단골집이 하나 있어.',3],['아직 딱히 정한 건 없어요|아직 정한 건 없어','그럼 다음에 생각해 봐요.|그럼 다음에 생각하자.',1]]],
+    ['photo','daily',1,7,null,null,'최근 찍은 사진 중 가장 마음에 드는 사진은요?|최근 찍은 사진 중 제일 마음에 드는 건?',[
+      ['여행 중 본 풍경이에요|여행 중 본 풍경','어떤 곳인지 궁금하네요.|어떤 곳인지 궁금해.',3],['동료들과 찍은 사진이요|동료들이랑 찍은 사진','좋은 기억이 담겼겠네요.|좋은 기억 담겼겠다.',2],['아직 사진을 잘 안 찍어요|아직 사진 잘 안 찍어','앞으로 작은 순간부터 남겨요.|앞으로 작은 순간 남겨보자.',2],['당신은 어떤 사진을 좋아해요?|너는 어떤 사진 좋아해?','빛이 좋은 골목 사진을 좋아해요.|빛 좋은 골목 사진 좋아해.',3]]],
+    ['hobby','daily',1,7,null,null,'전혀 새로운 취미를 하나 배운다면 뭘 골라요?|새로운 취미 하나 배운다면 뭘 골라?',[
+      ['요리를 제대로 배워요|요리를 제대로 배울래','언젠가 맛볼 수 있겠네요.|언젠가 맛볼 수 있겠네.',3],['사진이나 그림이 좋겠어요|사진이나 그림이 좋겠어','멋진 순간을 남길 수 있겠어요.|멋진 순간 남길 수 있겠다.',3],['악기 하나 연주해 보고 싶어요|악기 하나 연주해 보고 싶어','연주회 기대해 볼게요.|연주회 기대할게.',2],['지금은 다른 취미까지 어렵겠어요|지금은 다른 취미까지 어렵겠어','시간이 생기면 생각해 봐요.|시간 나면 생각해 보자.',1]]],
+    ['book','daily',1,7,null,null,'최근 재미있게 본 책이나 영상이 있었어요?|최근 재미있게 본 책이나 영상 있었어?',[
+      ['서로 추천 목록을 만들어 봐요|서로 추천 목록 만들자','좋아요. 주말에 하나씩 봐요.|좋아. 주말에 하나씩 보자.',3],['여행 영상이 기억나요|여행 영상이 기억나','가고 싶은 곳이 생겼겠네요.|가고 싶은 곳 생겼겠다.',2],['야구 이외의 다큐멘터리를 봤어요|야구 이외의 다큐멘터리 봤어','새로 알게 된 게 궁금해요.|새로 알게 된 거 궁금해.',3],['요즘은 화면을 덜 보고 있어요|요즘은 화면을 덜 보고 있어','눈과 마음을 쉬게 하는 것도 좋죠.|눈과 마음 쉬게 하는 것도 좋지.',1]]],
+    ['weather','daily',1,7,null,null,'가장 좋아하는 계절은 언제예요?|가장 좋아하는 계절 언제야?',[
+      ['꽃이 피는 봄이 좋아요|꽃 피는 봄이 좋아','산책하기 좋죠.|산책하기 좋지.',3],['여름 저녁 바다가 좋아요|여름 저녁 바다가 좋아','바닷바람이 생각나네요.|바닷바람 생각난다.',3],['가을이나 겨울의 차분함이 좋아요|가을이나 겨울 차분함이 좋아','따뜻한 음료가 생각나네요.|따뜻한 음료 생각난다.',2],['날씨보다 누구와 있느냐가 중요해요|날씨보다 누구랑 있느냐가 중요해','그 말이 마음에 드네요.|그 말 마음에 든다.',3]]],
+    ['goal','daily',1,7,null,null,'올해 야구 외에 꼭 해보고 싶은 일이 있어요?|올해 야구 외에 꼭 해보고 싶은 일 있어?',[
+      ['가족과 여행을 가고 싶어요|가족과 여행 가고 싶어','오래 기억에 남을 것 같아요.|오래 기억에 남겠다.',3],['새로운 공부를 해보고 싶어요|새로운 공부 해보고 싶어','배우는 즐거움도 있죠.|배우는 즐거움도 있지.',2],['꾸준히 쉴 수 있는 습관을 만들래요|꾸준히 쉴 수 있는 습관 만들래','그것도 중요한 목표예요.|그것도 중요한 목표야.',3],['작은 일부터 생각하고 있어요|작은 일부터 생각하고 있어','그렇게 시작하면 좋죠.|그렇게 시작하면 좋지.',2]]],
+    ['friend','daily',1,7,null,null,'친한 친구를 만나면 주로 어떤 이야기를 나눠요?|친한 친구 만나면 주로 어떤 얘기 나눠?',[
+      ['서로 살아가는 얘기요|서로 살아가는 얘기','오래된 친구와 그런 이야기가 제일 편하죠.|오래된 친구랑 그런 얘기가 제일 편하지.',3],['옛날 이야기로 한참 웃어요|옛날 얘기로 한참 웃어','시간 가는 줄 모르겠네요.|시간 가는 줄 모르겠다.',2],['야구 얘기로 시작하지만 다른 얘기도 해요|야구 얘기로 시작하지만 다른 얘기도 해','좋은 친구들이네요.|좋은 친구들이네.',2],['말 없이 밥만 먹어도 편해요|말 없이 밥만 먹어도 편해','정말 가까운 사이인가 봐요.|정말 가까운 사이구나.',3]]]
+  );
+  const DATE_SCENES={
+    cafe:['카페에서 각자 좋아하는 메뉴를 골라볼까요?|카페에서 각자 좋아하는 메뉴 골라볼까?','새로운 메뉴 같이 도전해요|새 메뉴 같이 도전하자','같이 고르는 재미가 있겠어요.|같이 고르는 재미가 있겠다.'],
+    movie:['영화가 끝나고 어떤 장면이 가장 기억에 남았어요?|영화 끝나고 어떤 장면이 제일 기억에 남았어?','주인공이 마음을 솔직히 말한 장면요|주인공이 마음을 솔직히 말한 장면','저도 그 장면이 좋았어요.|나도 그 장면 좋았어.'],
+    river:['오늘 바람이 좋네요. 걷는 속도는 괜찮아요?|오늘 바람 좋다. 걷는 속도 괜찮아?','천천히 걸으면서 얘기해요|천천히 걸으면서 얘기하자','좋아요. 서두를 필요 없으니까요.|좋아. 서두를 필요 없지.'],
+    park:['놀이공원에서 기억에 남는 사진을 찍어볼까요?|놀이공원에서 기억에 남는 사진 찍어볼까?','둘이 같이 웃는 사진이 좋아요|둘이 같이 웃는 사진이 좋아','오늘의 추억으로 남겨요.|오늘의 추억으로 남기자.'],
+    dining:['요리 중 어떤 맛이 제일 좋았어요?|요리 중 어떤 맛이 제일 좋았어?','처음 맛본 조합이 기억에 남아요|처음 맛본 조합이 기억에 남아','다음에는 다른 음식도 도전해요.|다음에는 다른 음식도 도전하자.'],
+    drive:['가는 길에 전망 좋은 곳에서 쉬어 갈까요?|가는 길에 전망 좋은 곳에서 쉬어 갈까?','좋아요. 잠깐 내려서 바다를 봐요|좋아. 잠깐 내려서 바다 보자','여유로운 여행이라 좋네요.|여유로운 여행이라 좋다.'],
+    trip:['여행에서 꼭 하나만 기억한다면 뭘 고를래요?|여행에서 꼭 하나만 기억한다면 뭘 고를래?','같이 길을 찾아다닌 시간이요|같이 길 찾아다닌 시간','돌아가서도 오래 기억할 것 같아요.|돌아가서도 오래 기억할 것 같아.'],
+    myhome:['오늘은 집에서 편하게 보낼까요?|오늘은 집에서 편하게 보낼까?','같이 간단한 요리를 해요|같이 간단한 요리 하자','좋아요. 설거지는 나눠요.|좋아. 설거지는 나누자.'],
+    night:['오늘 하루 중 좋았던 것을 하나씩 말해볼까요?|오늘 하루 중 좋았던 거 하나씩 말해볼까?','함께 편안하게 보낸 시간이요|함께 편안하게 보낸 시간','저도요. 기억해 둘게요.|나도. 기억해 둘게.'],
+    hotel:['내일 아침 일정은 느긋하게 정할까요?|내일 아침 일정 느긋하게 정할까?','천천히 아침 먹고 산책해요|천천히 아침 먹고 산책하자','좋아요. 여유롭게 보내요.|좋아. 여유롭게 보내자.']
+  };
+  const TALK_FOLLOW={
+    routine:[
+      ['그럼 오늘 기억하고 싶은 말을 하나씩 남겨볼까요?|그럼 오늘 기억하고 싶은 말 하나씩 남기자.',[['고생한 자신에게 잘했다고 말해요|고생한 자신에게 잘했다고 말하자','오늘은 그걸로 충분해요.|오늘은 그걸로 충분해.',3],['내일도 서로 응원해요|내일도 서로 응원하자','약속해요.|약속.',3],['그냥 오늘 대화만 기억할게요|그냥 오늘 대화만 기억할게','그것도 좋은 기억이죠.|그것도 좋은 기억이지.',2]]],
+      ['그 기술을 연습할 때 가장 힘든 점은요?|그 기술 연습할 때 가장 힘든 건 뭐였어?',[['포기하지 않는 거였어요|포기하지 않는 거였어','계속 노력한 게 대단해요.|계속 노력한 게 대단해.',3],['집중력을 유지하는 거요|집중력 유지하는 거','쉬는 시간도 중요하겠네요.|쉬는 시간도 중요하겠네.',2],['아직 과정에 있어요|아직 과정에 있어','천천히 이야기 들려줘요.|천천히 이야기 들려줘.',2]]],
+      ['그럼 다음에 산책할 때 같이 걸을래요?|다음에 산책할 때 같이 걸을래?',[['좋아요. 시간 맞춰 봐요|좋아. 시간 맞춰 보자','기대할게요.|기대할게.',3],['일정 보고 알려드릴게요|일정 보고 알려줄게','편할 때 알려줘요.|편할 때 알려줘.',2],['당분간 훈련이 바빠요|당분간 훈련이 바빠','그럼 다음 기회에요.|그럼 다음 기회에.',1]]],
+      ['그럼 오늘은 가볍게 마무리할까요?|그럼 오늘은 가볍게 마무리할까?',[['고마워요. 내일 또 얘기해요|고마워. 내일 또 얘기하자','편히 쉬어요.|편히 쉬어.',3],['짧게 응원 한마디만 해줘요|짧게 응원 한마디만 해줘','오늘도 충분히 애썼어요.|오늘도 충분히 애썼어.',2],['네, 잠깐 혼자 쉬고 싶어요|응, 잠깐 혼자 쉬고 싶어','알겠어요. 기다릴게요.|알겠어. 기다릴게.',2]]]
+    ],
+    boundaries:[
+      ['어떤 식으로 알려주면 부담이 없을까요?|어떤 식으로 알려주면 부담 없을까?',[['늦을 때 짧은 메시지요|늦을 때 짧은 메시지','그 정도면 충분해요.|그 정도면 충분해.',3],['가능한 시간만 알려줘요|가능한 시간만 알려줘','좋아요. 구체적이네요.|좋아. 구체적이네.',3],['서로 바쁜 날을 기억해요|서로 바쁜 날 기억하자','기억해 볼게요.|기억해 볼게.',2]]],
+      ['원정 중에도 같은 시간으로 맞출 수 있을까요?|원정 중에도 같은 시간으로 맞출 수 있을까?',[['유동적으로 정해요|유동적으로 정하자','그럼 부담이 덜하겠네요.|그럼 부담이 덜하겠다.',3],['가능한 날만 정해요|가능한 날만 정하자','좋아요. 각자 일정을 존중해요.|좋아. 각자 일정 존중하자.',3],['확실한 건 아직 모르겠어요|확실한 건 아직 모르겠어','그럼 나중에 맞춰봐요.|그럼 나중에 맞춰보자.',1]]],
+      ['다음 날 먼저 안부를 묻는 건 어때요?|다음 날 먼저 안부 묻는 건 어때?',[['좋아요. 서로 먼저 연락해요|좋아. 서로 먼저 연락하자','기다리기만 하지 않아도 되겠어요.|기다리기만 하지 않아도 되겠다.',3],['시간 여유 생길 때 연락해요|시간 여유 생길 때 연락하자','그게 편하겠네요.|그게 편하겠다.',2],['메시지는 짧게 시작해요|메시지는 짧게 시작하자','좋아요. 작은 안부면 충분해요.|좋아. 작은 안부면 충분해.',3]]],
+      ['그러면 규칙보다 서로 기분을 솔직히 말하는 게 좋겠죠?|그럼 규칙보다 기분을 솔직히 말하는 게 좋겠지?',[['네, 서운할 땐 얘기해요|응, 서운할 땐 얘기하자','서로 잘 들어요.|서로 잘 듣자.',3],['부담되면 언제든 바꿔요|부담되면 언제든 바꾸자','편하게 정해요.|편하게 정하자.',3],['당분간 자연스럽게 지내요|당분간 자연스럽게 지내자','그럼 그렇게 해봐요.|그럼 그렇게 해보자.',2]]]
+    ],
+    misunderstand:[
+      ['약속을 지킬 수 있게 같이 방법을 찾아볼까?|약속을 지킬 수 있게 같이 방법 찾을까?',[['늦으면 짧게라도 알려줄게|늦으면 짧게라도 알려줄게','그 정도면 좋아.|그 정도면 좋아.',3],['바쁜 시간은 미리 말할게|바쁜 시간은 미리 말할게','그러면 이해하기 쉬울 것 같아.|그러면 이해하기 쉬울 것 같아.',3],['한번 해보고 조정하자|한번 해보고 조정하자','그래, 서로 노력하자.|그래, 서로 노력하자.',2]]],
+      ['그럼 나도 내 일정을 공유할게. 좋은 방법이 있을까?|그럼 나도 내 일정 공유할게. 좋은 방법 있을까?',[['일주일 계획을 미리 얘기하자|일주일 계획을 미리 얘기하자','좋다. 예상할 수 있어서 편해.|좋다. 예상할 수 있어서 편해.',3],['바뀌는 일정만 서로 알려주자|바뀌는 일정만 서로 알려주자','그렇게 하는 게 부담 없겠다.|그렇게 하는 게 부담 없겠다.',3],['일단 이번 주부터 해보자|일단 이번 주부터 해보자','좋아, 해보자.|좋아, 해보자.',2]]],
+      ['훈련이 힘든 건 알아. 우리 얘기할 시간도 찾아볼 수 있을까?|훈련 힘든 건 알아. 우리 얘기할 시간도 찾아볼 수 있을까?',[['휴식일에 이야기하자|휴식일에 이야기하자','좋아, 기다릴게.|좋아, 기다릴게.',3],['오늘은 조금만 얘기하자|오늘은 조금만 얘기하자','그래. 짧아도 괜찮아.|그래. 짧아도 괜찮아.',2],['오늘은 쉬고 나중에 얘기하자|오늘은 쉬고 나중에 얘기하자','알았어. 다음에 꼭 얘기하자.|알았어. 다음에 꼭 얘기하자.',1]]],
+      ['내 마음도 중요하게 생각해 주면 좋겠어.|내 마음도 중요하게 생각해 주면 좋겠어.',[['미안해. 네 얘기부터 들을게|미안해. 네 얘기부터 들을게','고마워. 나도 네 입장 이해할게.|고마워. 나도 네 입장 이해할게.',3],['서로 조금 진정하고 얘기하자|서로 조금 진정하고 얘기하자','그래. 감정 가라앉으면 얘기하자.|그래. 감정 가라앉으면 얘기하자.',2],['그 얘기는 이제 그만하자|그 얘기는 이제 그만하자','아직 해결되지 않은 것 같아서 아쉬워.|아직 해결되지 않은 것 같아서 아쉬워.',-1]]]
+    ]
+  };
+  function talkLine(v,close){const a=v.split('|');return a[close?1:0]||a[0];}
+  function talkOptions(a,close){return a.map(o=>[talkLine(o[0],close),talkLine(o[1],close),o[2],o[3]||null]);}
+  function talkFollow(topic,index){const f=TALK_FOLLOW[topic.scene]?.[index];if(!f)return null;return {q:talkLine(f[0],topic.close),a:talkOptions(f[1],topic.close),key:'follow:'+topic.scene+':'+index,type:'이야기 이어가기'};}
+  function talkMemory(){return S.talkV2||(S.talkV2={version:1,seen:{}});}
+  function talkMark(id,t){if(!t?.key||!S.rel[id])return;if(t.own&&S.flags.newOwn)S.flags.newOwn.seen[id]=true;const m=talkMemory(),a=m.seen[id]||[];m.seen[id]=a.filter(k=>k!==t.key).concat(t.key).slice(-240);}
+  function talkValidate(x){const t=x.talkV2;if(t===undefined)return true;return t&&t.version===1&&t.seen&&typeof t.seen==='object'&&!Array.isArray(t.seen)&&Object.entries(t.seen).every(([id,a])=>HEROINES.some(h=>h.id===id)&&Array.isArray(a)&&a.length<=240&&new Set(a).size===a.length&&a.every(k=>typeof k==='string'&&/^[a-z0-9:-]{1,65}$/i.test(k)));}
+  function talkContext(k){
+    if(!k)return true;
+    if(k==='injury')return S.injury>0;
+    if(k==='fame')return S.fame>=35;
+    if(k==='transfer')return S.phase==='KBO'||S.phase==='MLB';
+    if(k==='away')return S.phase==='MLB'||!!S.wk?.series?.some(v=>!v.home);
+    if(k==='late')return S.age>=30;
+    if(k==='win'){const t=S.weekReportsV1?.[0]?.report?.week;return talkCond()==='win'||!!(t&&(t.HR||t.W||t.SV));}
+    return talkCond()===k;
+  }
+  function talkTopics(id,n,place){
+    if(!S.rel[id])return [];
+    const st=relStage(S.rel[id].aff,id),close=st>=4,seen=S.talkV2?.seen[id]||[],old=S.flags.talkSeen?.[id]||[];
+    const labels={daily:'일상',personal:'상대의 일상',career:'선수 생활',relationship:'우리 관계',family:'가족과 미래'};
+    const rank=t=>seen.includes(t.key)?seen.indexOf(t.key):t.key.startsWith('base:')&&old.includes(+t.key.split(':')[1])?-1:-100;
+    const pickFresh=pool=>shuffle(pool).sort((a,b)=>rank(a)-rank(b));
+    const generated=TALK_SCENES.filter(t=>st>=t[2]&&st<=t[3]&&(!t[4]||t[4]===id)&&talkContext(t[5])).map(t=>({key:'scene:'+t[0],scene:t[0],close,q:talkLine(t[6],close),a:talkOptions(t[7],close),type:labels[t[1]],category:t[1],context:t[5]}));
+    if(place){
+      const pt=(close?DATE_TALK:DATE_TALK_P)[place]||DATE_TALK[place],v=DATE_SCENES[place],pool=[];
+      if(pt)pool.push({...pt,key:'date:'+place+':0',type:'장소 이야기'});
+      if(v)pool.push({key:'date:'+place+':1',type:'장소 이야기',q:talkLine(v[0],close),a:talkOptions([[v[1],v[2],3],['오늘은 서로의 이야기를 듣고 싶어요|오늘은 서로 얘기 듣고 싶어','좋아요. 천천히 이야기해요.|좋아. 천천히 말하자.',3],['다음에도 다른 곳에 가봐요|다음엔 다른 곳도 가보자','다음이 기대되네요.|다음이 기대된다.',2],['오늘은 여유롭게 보내요|오늘은 여유롭게 보내자','좋아요. 무리하지 말아요.|좋아. 무리하지 말자.',2]],close)});
+      const alternate={cafe:'요즘 가장 편하게 느끼는 공간은 어디예요?|요즘 가장 편하게 느끼는 공간은 어디야?',movie:'서로 영화 한 편씩 추천해 볼까요?|서로 영화 한 편씩 추천할까?',river:'다음에는 어떤 계절에 여기 오고 싶어요?|다음에는 어떤 계절에 여기 오고 싶어?',park:'오늘 해보고 싶은 놀이가 하나 남았다면요?|오늘 해보고 싶은 놀이 하나 남았다면?',dining:'다음에 같이 먹어보고 싶은 음식이 있어요?|다음에 같이 먹어보고 싶은 음식 있어?',drive:'다음에는 어느 방향으로 여행하고 싶어요?|다음에는 어느 방향으로 여행하고 싶어?',trip:'이번 여행에서 새로 발견한 게 있어요?|이번 여행에서 새로 발견한 거 있어?',myhome:'집에서 둘이 함께 만들고 싶은 일상이 있어요?|집에서 둘이 함께 만들고 싶은 일상 있어?',night:'다음에 또 쉬는 날에는 무엇을 하고 싶어요?|다음에 또 쉬는 날에는 뭐 하고 싶어?',hotel:'오늘 시간을 어떻게 기억하면 좋을까요?|오늘 시간 어떻게 기억하면 좋을까?'}[place];
+      if(alternate)pool.push({key:'date:'+place+':2',type:'우리의 다음 이야기',q:talkLine(alternate,close),a:talkOptions([['서로 좋아하는 걸 하나씩 골라봐요|서로 좋아하는 거 하나씩 골라보자','좋아요. 취향을 더 알아가요.|좋아. 취향 더 알아가자.',3],['시간이 맞으면 천천히 계획해요|시간 맞으면 천천히 계획하자','급하지 않아서 좋네요.|급하지 않아서 좋다.',2],['다음엔 당신이 추천해 주세요|다음엔 네가 추천해 줘','제가 생각해 놓을게요.|내가 생각해 놓을게.',3],['지금 이 순간이 좋아요|지금 이 순간이 좋아','그럼 지금을 즐겨요.|그럼 지금을 즐기자.',2]],close)});
+      const end=DATE_END[close?'c':'p'].map((t,i)=>({...t,key:'date:end:'+(close?'c':'p')+':'+i,type:'데이트 마무리'}));
+      const personal=generated.filter(t=>!t.context&&['personal','relationship','daily','family'].includes(t.category));
+      const a=pickFresh(pool)[0],b=pickFresh(personal.concat(end))[0];return [a,b].filter(Boolean).slice(0,n);
     }
-    S.flags.talkSeen = S.flags.talkSeen || {};
-    const seen = S.flags.talkSeen[id] || [];
-    const all = (TALKS[id] || []).map((t, i) => Object.assign({ i }, t));
-    // 연인 이상은 반말(st 4)만, 그 전은 존댓말(st 1, 3)만
-    const fit = all.filter((t) => (casual ? t.st === 4 : t.st <= tier && t.st !== 4));
-    const cond = talkCond();
-    const out = [];
-    const ct = shuffle(fit.filter((t) => t.cond === cond && cond && !seen.includes(t.i)));
-    if (ct.length && chance(0.8)) out.push(ct[0]);
-    const base = fit.filter((t) => !t.cond && !out.includes(t));
-    let fresh = base.filter((t) => !seen.includes(t.i));
-    if (fresh.length < n) fresh = base;
-    const top = shuffle(fresh.filter((t) => t.st === tier));
-    const rest = shuffle(fresh.filter((t) => t.st !== tier));
-    // 캐릭터 전용 대화는 한 번에 하나만
-    let typed = false;
-    top.concat(rest).forEach((t) => { if (out.length >= n) return; if (t.type) { if (typed) return; typed = true; } out.push(t); });
-    S.flags.talkSeen[id] = seen.concat(out.map((t) => t.i)).slice(-12);
-    const res = out.map((t) => ({ q: t.q, a: t.a, type: t.type || null }));
-    // 집이나 차를 산 지 얼마 안 됐으면 그 얘기부터
-    const no = S.flags.newOwn;
-    if (no && S.stats.weeks - no.wk <= 8 && !no.seen[id] && relStage(S.rel[id].aff, id) >= 2) {
-      no.seen[id] = true;
-      res.unshift(OWN_TALK[no.k][casual ? 'c' : 'p']);
-      res.length = Math.min(res.length, n);
-    }
-    return res;
+    const legacy=(TALKS[id]||[]).map((t,i)=>({...t,key:'base:'+i,category:t.type?'personal':'daily',context:t.cond})).filter(t=>(close?t.st===4:t.st!==4&&t.st<=(st>=3?3:1))&&talkContext(t.cond));
+    const all=generated.concat(legacy),out=[];
+    const no=S.flags.newOwn;
+    if(no&&S.stats.weeks-no.wk<=8&&!no.seen[id]&&st>=2&&OWN_TALK[no.k]){out.push({...OWN_TALK[no.k][close?'c':'p'],key:'own:'+no.k+':'+no.wk,own:true,type:'최근 소식',category:'career'});}
+    const ranked=pickFresh(all);
+    // Contextual messages appear only when not recently discussed; rotate categories and keep character topics.
+    if(!out.length){const special=ranked.find(t=>t.context&&rank(t)<Math.max(0,seen.length-12));if(special)out.push(special);}
+    while(out.length<n){const remaining=ranked.filter(t=>!out.some(o=>o.key===t.key));if(!remaining.length)break;
+      const min=rank(remaining[0]),fresh=remaining.filter(t=>rank(t)===min);
+      const other=fresh.find(t=>!out.some(o=>o.category===t.category))||fresh[0];out.push(other);}
+    return out;
   }
   function talkFinish(id, gain, mode, fx) {
     const extra = fx ? applyFx(fx) : [];
@@ -2867,7 +2978,7 @@ C: Cal Raleigh(1996)`;
     S.contactWeek[id] = S.year * 100 + S.week;
     S.lastDate[id] = S.stats.weeks;
     save();
-    return { line: heroLine(h) };
+    return { line: talkGreeting(id) };
   }
   function reply(id, tone) {
     const like = HERO_TONE[id] === tone;
@@ -3044,7 +3155,7 @@ C: Cal Raleigh(1996)`;
       }
     }
     // 호감 MAX: 먼저 연락 / 아주 드물게 집착 시작
-    const maxed = Object.keys(S.rel).filter((k) => S.rel[k].aff >= 100 && !(S.obsess[k] > 0));
+    const maxed = Object.keys(S.rel).filter((k) => S.rel[k].aff >= 100 && !S.rel[k].ended && !(S.obsess[k] > 0));
     for (const id of shuffle(maxed)) {
       const st = relStage(S.rel[id].aff, id);
       if (st >= 4 && !obs.length && S.stats.weeks - (S.flags['obEnd_' + id] || -99) > 24 && chance(0.02)) {
@@ -3052,7 +3163,7 @@ C: Cal Raleigh(1996)`;
         addLog(`${HEROINES.find((x) => x.id === id).name}의 연락이 점점 잦아지기 시작했다.`);
         return true;
       }
-      if (chance(0.22)) { S.pending.push({ type: 'herCall', data: { hid: id } }); return true; }
+      if (canContact(id)&&S.stats.weeks-(S.flags['lastIncoming_'+id]??-99)>=6&&chance(0.10)) { S.flags['lastIncoming_'+id]=S.stats.weeks; S.pending.push({ type: 'herCall', data: { hid: id } }); return true; }
     }
     return false;
   }
@@ -3373,9 +3484,62 @@ C: Cal Raleigh(1996)`;
   function storyValidate(x){const st=x.storyV1,ps=x.pending.filter(e=>e.type==='story'),isInt=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;if(st==null)return ps.length===0; if(!st||st.version!==1||!Array.isArray(st.arcs)||st.arcs.length>Object.keys(STORY_ARCS).length||new Set(st.arcs.map(a=>a?.key)).size!==st.arcs.length||ps.length>1)return false;for(const a of st.arcs){const d=a&&Object.hasOwn(STORY_ARCS,a.key)?STORY_ARCS[a.key]:null;if(!d||!isInt(a.originWeek,0,x.stats.weeks)||!isInt(a.originYear,2027,x.year)||!isInt(a.stage,1,2)||!isInt(a.due,a.originWeek,20200)||!['waiting','queued','complete','closed'].includes(a.status)||!Array.isArray(a.steps)||a.steps.length!==(a.status==='complete'?2:a.stage-1)||!(d.origin==='sns'?Object.hasOwn(SNS_REPLIES,a.originChoice):d.origin==='contract'?['stay','move'].includes(a.originChoice):isInt(a.originChoice,0,(choiceInfo(d.origin)?.opts.length||0)-1))||!(a.key==='family'?HEROINES.some(h=>h.id===a.partner):a.partner===null))return false;let last=a.originWeek;for(const [i,v] of a.steps.entries()){if(!v||!isInt(v.week,last+(i?d.again:d.delay),x.stats.weeks)||!isInt(v.year,a.originYear,x.year)||!isInt(v.choice,0,1))return false;last=v.week;}const due=a.status==='complete'?last:a.stage===1?a.originWeek+d.delay:last+d.again;if(a.due!==due||a.status==='complete'&&a.stage!==2||a.status==='queued'&&a.due>x.stats.weeks||a.status==='queued'&&!ps.some(e=>e.data.key===a.key&&e.data.stage===a.stage))return false;}return ps.every(e=>st.arcs.some(a=>a.key===e.data.key&&a.stage===e.data.stage&&a.status==='queued'));}
 
   // ---------- 대기 이벤트 해결 ----------
+  // v4.0.1: deterministic, opt-in positional scouting during the offseason.
+  const POSITION_RATE=.35, POSITION_COOLDOWN=48, POSITION_ACCEPT_COOLDOWN=96;
+  function positionName(k){return k==='P'?'투수':FPOS[k]?.name||'미정';}
+  function positionInfo(){return {rate:POSITION_RATE,history:(S.positionV1?.history||[]).map(h=>({...h}))};}
+  function positionAdvice(){
+    if(!S||S.pos!=='B'||S.age>32||!['HS','UNI','KBO','MLB','INDY'].includes(S.phase))return null;
+    const b=S.bat,p=S.pit,c=S.caps,from=S.fpos;
+    if(!FPOS[from])return null;
+    const score=n=>Math.round(clamp(n,0,100));
+    const bat=score(b.con*.42+b.pow*.37+b.eye*.21), defense=score(b.def*.55+b.arm*.45),arm=score(b.arm);
+    const pitch=score(pitOVR(p)),potential=score(velScore(c.vel)*.3+c.ctl*.27+c.stf*.25+60*.12+c.sta*.06);
+    const youth=amateur(), history=S.positionV1?.history||[];
+    let to=null, reason=null, projected=null;
+    if(['C','LF','CF','RF'].includes(from)&&defense-bat>=8&&arm>=(youth?43:55)&&c.vel>=(youth?140:145)&&c.ctl>=(youth?50:58)&&potential>=Math.max(youth?49:56,bat-3)&&!history.some(h=>h.choice==='accept'&&h.to==='P')){
+      to='P';reason='arm';projected=pitch;
+    }else if(['SS','CF'].includes(from)&&bat-defense>=8){
+      to=from==='SS'?(S.throws==='R'&&arm>=55&&b.def>=45?'3B':'1B'):(arm>=55?'RF':'LF');
+      projected=batOVR(b,to);reason='bat';
+    }
+    return to?{from,to,reason,bat,defense,arm,pitch,potential,projected:score(projected),year:S.year,week:S.week,clock:milClock()}:null;
+  }
+  function positionOfferTick(){
+    if(!((S.week===3)||(amateur()&&S.week===41))||S.injury>0||militaryActive()||S.flags.faUnsigned||S.pending.some(e=>e.type!=='msg')||(amateur()&&S.hs.path))return false;
+    const a=positionAdvice();if(!a)return false;
+    const v=S.positionV1||(S.positionV1={version:1,lastCheck:-1,history:[]});
+    const last=v.history[0];
+    if(v.lastCheck===a.clock||v.history.length>=36||v.history.filter(h=>h.choice==='accept').length>=2||last&&a.clock-last.clock<(last.choice==='accept'?POSITION_ACCEPT_COOLDOWN:POSITION_COOLDOWN))return false;
+    v.lastCheck=a.clock;
+    if(faUnit('position|'+(S.look?.profileSeed||S.name)+'|'+a.year+'|'+a.week+'|'+a.from)>=POSITION_RATE)return false;
+    S.pending.push({type:'positionOffer',data:a});return true;
+  }
+  function positionValidate(x){
+    const offers=x.pending.filter(e=>e.type==='positionOffer');
+    const v=x.positionV1;if(v===undefined)return !offers.length;
+    const int=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
+    const now=(x.year-2027)*48+x.week;
+    const valid=d=>d&&typeof d==='object'&&Object.hasOwn(FPOS,d.from)&&(['P','3B','1B','RF','LF'].includes(d.to))&&d.to!==d.from&&(['arm','bat'].includes(d.reason))&&(d.reason==='arm'?d.to==='P'&&['C','LF','CF','RF'].includes(d.from):d.from==='SS'?['3B','1B'].includes(d.to):d.from==='CF'&&['RF','LF'].includes(d.to))&&['bat','defense','arm','pitch','potential','projected'].every(k=>int(d[k],0,100))&&int(d.year,2027,x.year)&&int(d.week,0,47)&&[3,41].includes(d.week)&&d.clock===(d.year-2027)*48+d.week&&d.clock<=now;
+    return v&&v.version===1&&int(v.lastCheck,-1,now)&&Array.isArray(v.history)&&v.history.length<=36&&v.history.every((d,i)=>valid(d)&&['accept','reject'].includes(d.choice)&&d.clock<=v.lastCheck&&(!i||d.clock<v.history[i-1].clock))&&v.history.filter(h=>h.choice==='accept').length<=2&&offers.length<=1&&offers.every(e=>valid(e.data)&&e.data.clock===v.lastCheck&&!v.history.some(h=>h.clock===e.data.clock));
+  }
+  function resolvePositionOffer(d,choice){
+    const v=S.positionV1;
+    if(!v||v.lastCheck!==d.clock||v.history.some(h=>h.clock===d.clock)||S.pos!=='B'||S.fpos!==d.from||S.phase==='RETIRED')return {title:'제안 종료',text:'현재 선수 상태가 바뀌어 전향 제안이 종료됐다.'};
+    const accept=choice==='accept';
+    v.history.unshift({...d,choice:accept?'accept':'reject'});
+    if(!accept){addLog(positionName(d.from)+' 포지션 유지 · 전향 제안 거절');return {title:'기존 포지션 유지',text:'기존 포지션에서 계속 경쟁한다. 거절에 따른 능력치·신뢰도 불이익은 없다.'};}
+    if(d.to==='P'){S.pos='P';S.fpos='RF';S.rot=0;}else S.fpos=d.to;
+    const q=strategyState();q.prep=0;q.form=0;q.streak=0;q.last=null;q.strain=0;q.fit=0;
+    S.recent=[];S.trust=clamp(S.trust-5,0,100);
+    const label=positionName(d.from)+' → '+positionName(d.to), message=label+' 전향을 결정했다.';
+    addLog(message);actualNews(S.name+', '+positionName(d.to)+' 전향 결정',message+' 새 역할에서 다시 경쟁한다.','game');memoryMoment('game',message,'position:'+d.clock);
+    return {title:'새로운 도전',text:message+'\n기존 성적·계약·자산은 유지된다. 새 포지션의 훈련과 출전 경쟁이 적용되며, 감독 신뢰도 5 감소 및 최근 컨디션 평가 초기화가 발생한다.'};
+  }
   function resolve(ev, choice) {
     const d = ev.data;
     switch (ev.type) {
+      case 'positionOffer': return resolvePositionOffer(d,choice);
       case 'story': return resolveStory(d,choice);
       case 'militaryChoice': return militaryResolve(d,choice);
       case 'sponsorOffer': return resolveSponsor(d,choice);
@@ -3787,6 +3951,83 @@ C: Cal Raleigh(1996)`;
     if(choice!=='accept'){b.extension=null;return {title:'비FA 계약 거절',text:'기존 연봉 계약을 유지하고 추후 FA 시장을 노리기로 했다.'};}
     S.money+=o.bonus;S.contract={kind:'multi',lg:'KBO',salary:(o.total-o.bonus)/o.years,years:o.years,yearsTotal:o.years,total:o.total,bonus:o.bonus,optAmt:o.optAmt,optWar:o.optWar,preFA:true,post:false,ntc:false,optout:0};b.extensions.push({...o});b.extension=null;const text=`${teamInfo(S.team).name}와 ${o.years}년 최대 ${won(o.total+o.optAmt*o.years)} 비FA 계약. 기존 FA 인정 연차와 FA 행사 횟수는 그대로 유지된다.`;addLog(text);actualNews(`${S.name}, 비FA 다년계약 체결`,text,'contract');memoryMoment('contract',text);storyStart('contract','stay');return {title:'비FA 장기계약 체결!',text};
   }
+  // SMART LIFE 4.0: per-career, optional extension; core save keys are unchanged.
+  const PHONE_FUNDS={saving:{name:'시즌 저축',desc:'가상 연 3% 저축 계좌 · 즉시 인출'},equity:{name:'다이아몬드 인덱스',desc:'가상 주식형 펀드 · 매주 평가액 변동, 원금 손실 가능'}};
+  function phoneBlank(){return {version:1,snsSeen:0,newsSeen:-1,chatSeen:{},chats:{},plans:[],funds:{saving:{value:0,cost:0},equity:{value:0,cost:0}},lastTick:S.stats.weeks,transactions:[]};}
+  function phoneState(){return S.phoneV1||phoneBlank();}
+  function phoneValidate(x){
+    if(!Object.hasOwn(x,'phoneV1'))return true;
+    const p=x.phoneV1, obj=v=>v&&typeof v==='object'&&!Array.isArray(v),i=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b,m=v=>i(v,0,1e15),ids=HEROINES.map(h=>h.id), text=v=>typeof v==='string'&&v.length>0&&v.length<=500&&!/[<>]/.test(v);
+    if(!obj(p)||p.version!==1||!i(p.snsSeen,0,(x.snsV1?.nextId||1)-1)||!i(p.newsSeen,-1,x.stats.weeks)||!i(p.lastTick,0,x.stats.weeks)||!obj(p.chatSeen)||!obj(p.chats)||!obj(p.funds)||Object.keys(p.funds).length!==2)return false;
+    if(!Object.entries(p.chatSeen).every(([k,v])=>ids.includes(k)&&i(v,0,x.stats.weeks)))return false;
+    if(!Object.entries(p.chats).every(([k,v])=>ids.includes(k)&&Array.isArray(v)&&v.length<=120&&v.every(a=>obj(a)&&i(a.week,0,x.stats.weeks)&&(a.date===undefined||typeof a.date==='string'&&a.date.length<=60)&&['her','me'].includes(a.side)&&text(a.text))))return false;
+    if(p.plans!==undefined&&(!Array.isArray(p.plans)||p.plans.length>25||new Set(p.plans.map(v=>v?.week)).size!==p.plans.length||!p.plans.every(v=>obj(v)&&i(v.week,0,x.stats.weeks+24)&&typeof v.text==='string'&&v.text.trim().length>0&&v.text.length<=60&&!/[<>]/.test(v.text))))return false;
+    if(!Object.keys(PHONE_FUNDS).every(k=>obj(p.funds[k])&&m(p.funds[k].value)&&m(p.funds[k].cost)&&(p.funds[k].value>0||p.funds[k].cost===0)))return false;
+    return Array.isArray(p.transactions)&&p.transactions.length<=30&&p.transactions.every(t=>obj(t)&&i(t.week,0,x.stats.weeks)&&Object.hasOwn(PHONE_FUNDS,t.fund)&&['deposit','withdraw','retire'].includes(t.action)&&m(t.amount)&&t.amount>0);
+  }
+  function phoneCommit(fn){
+    const was=S.phoneV1,cash=S.money;S.phoneV1=JSON.parse(JSON.stringify(phoneState()));
+    try{const r=fn(S.phoneV1);if(r.ok&&save())return r;if(!was)delete S.phoneV1;else S.phoneV1=was;S.money=cash;return r.ok?{ok:false,error:'저장 실패 · 변경을 취소했습니다.'}:r;}
+    catch(e){if(!was)delete S.phoneV1;else S.phoneV1=was;S.money=cash;return {ok:false,error:'스마트폰 처리 오류'};}
+  }
+  function talkGreeting(id){
+    const close=relStage(S.rel[id].aff,id)>=4;
+    const w=S.weekReportsV1?.[0]?.report?.week;
+    const pair=(a,b)=>close?b:a;
+    const pool=S.injury?[pair('몸 상태는 좀 괜찮아요?','몸 상태는 좀 괜찮아?'),pair('회복에만 집중해도 괜찮아요.','회복에만 집중해도 괜찮아.'),pair('필요하면 얘기해 주세요.','필요하면 얘기해 줘.')]:w&&(w.HR||w.W||w.SV)?[pair('최근 경기 인상적이었어요!','최근 경기 인상적이었어!'),pair('경기 끝나고 기분이 어때요?','경기 끝나고 기분 어때?'),pair('오늘 수고 많았어요.','오늘 수고 많았어.')]:[pair('오늘 잠깐 이야기할 시간 있어요?','오늘 잠깐 얘기할 시간 있어?'),pair('이번 주는 어땠어요?','이번 주는 어땠어?'),pair('문득 안부가 궁금했어요.','문득 네 안부 궁금했어.'),pair('요즘 어떤 일이 있었어요?','요즘 어떤 일이 있었어?'),pair('오늘은 조금 여유가 생겼어요.','오늘은 조금 여유가 생겼어.'),pair('하루 잘 보내고 있어요?','하루 잘 보내고 있어?'),pair('시간 될 때 답장해 주세요.','시간 될 때 답장해 줘.')];
+    const msg=pool[(hashSeed(id)+S.stats.weeks)%pool.length];
+    return msg;
+  }
+  function phoneInvitation(){
+    if(S.phase==='HS'||S.phase==='RETIRED')return null;
+    const people=HEROINES.filter(h=>S.rel[h.id]&&!S.rel[h.id].ended&&canContact(h.id));
+    const h=people.find(h=>h.id===mainLove())||people.sort((a,b)=>S.rel[b.id].aff-S.rel[a.id].aff)[0];if(!h)return null;
+    const msg=talkGreeting(h.id);
+    return {id:h.id,name:h.name,text:msg};
+  }
+  function phoneInfo(){
+    const p=phoneState(),s=snsInfo(),invite=phoneInvitation(),report=S.weekReportsV1?.[0]?.report;
+    const sns=s.posts.filter(a=>a.id>p.snsSeen).reduce((n,a)=>n+a.comments.length,0);
+    const news=p.newsSeen<S.stats.weeks?(report?.reportNews?.length||0)+(report?.reportNotices?.length||0):0;
+    const chat=invite&&p.chatSeen[invite.id]!==S.stats.weeks?1:0;
+    const plans=(p.plans||[]).filter(v=>v.week>=S.stats.weeks),calendar=plans.filter(v=>v.week===S.stats.weeks).length;
+    return {sns,news,chat,calendar,total:sns+news+chat+calendar,invite,chats:p.chats,plans,funds:p.funds,transactions:p.transactions,invested:p.funds.saving.value+p.funds.equity.value};
+  }
+  function phoneRead(app,id){
+    const p=phoneState();if(app==='sns'&&p.snsSeen===snsState().nextId-1||app==='news'&&p.newsSeen===S.stats.weeks||app==='chat'&&p.chatSeen[id]===S.stats.weeks)return {ok:true};
+    if(!['sns','news','chat'].includes(app)||app==='chat'&&!HEROINES.some(h=>h.id===id&&S.rel[id]))return {ok:false,error:'알림 오류'};
+    return phoneCommit(v=>{if(app==='sns')v.snsSeen=snsState().nextId-1;if(app==='news')v.newsSeen=S.stats.weeks;if(app==='chat')v.chatSeen[id]=S.stats.weeks;return {ok:true};});
+  }
+  function phoneLog(id,rows){
+    if(!HEROINES.some(h=>h.id===id)||!S.rel[id]||!Array.isArray(rows)||!rows.length)return {ok:false,error:'대화 오류'};
+    if(rows.length>24||!rows.every(a=>['her','me'].includes(a.side)&&typeof a.text==='string'&&a.text.length>0&&a.text.length<=500&&!/[<>]/.test(a.text)))return {ok:false,error:'대화 오류'};
+    return phoneCommit(p=>{p.chats[id]=(p.chats[id]||[]).concat(rows.map(a=>({week:S.stats.weeks,date:dateStr(),side:a.side,text:a.text}))).slice(-120);p.chatSeen[id]=S.stats.weeks;return {ok:true};});
+  }
+  function phoneSchedule(week,text){
+    if(!Number.isSafeInteger(week)||week<S.stats.weeks||week>S.stats.weeks+24||typeof text!=='string'||text.length>60||/[<>]/.test(text)||S.phase==='RETIRED')return {ok:false,error:'앞으로 24주 이내의 일정, 60자 이하 메모를 입력하세요.'};
+    return phoneCommit(p=>{p.plans=(p.plans||[]).filter(v=>v.week>=S.stats.weeks&&v.week!==week);if(text.trim())p.plans.push({week,text:text.trim()});p.plans.sort((a,b)=>a.week-b.week);return {ok:true};});
+  }
+  function phoneInvest(fund,action,amount){
+    if(!S||S.phase==='HS'||S.phase==='RETIRED'||S.pending.length||S.wk)return {ok:false,error:'현역 성인 선수만 이용할 수 있으며 진행 중인 이벤트를 먼저 확인해야 합니다.'};
+    if(!Object.hasOwn(PHONE_FUNDS,fund)||!['deposit','withdraw'].includes(action)||!Number.isSafeInteger(amount)||amount<=0||amount>1e15)return {ok:false,error:'올바른 금액을 입력해 주세요.'};
+    return phoneCommit(p=>{
+      const f=p.funds[fund];if(action==='deposit'){if(amount<100000||amount>1e12||amount>S.money||f.value+amount>1e15||f.cost+amount>1e15)return {ok:false,error:'10만원 이상, 보유 현금과 거래 한도 이내로 입력해 주세요.'};S.money-=amount;f.value+=amount;f.cost+=amount;}
+      else {if(amount>f.value)return {ok:false,error:'평가금액을 초과했습니다.'};f.cost=amount===f.value?0:Math.round(f.cost*(f.value-amount)/f.value);f.value-=amount;S.money+=amount;}
+      p.transactions=[{week:S.stats.weeks,fund,action,amount},...p.transactions].slice(0,30);return {ok:true};
+    });
+  }
+  function phoneTick(){
+    const p=S.phoneV1;if(!p||p.lastTick>=S.stats.weeks)return;
+    for(let w=p.lastTick+1;w<=S.stats.weeks;w++){
+      for(const k of Object.keys(PHONE_FUNDS)){const f=p.funds[k];if(!f.value)continue;const rate=k==='saving'?Math.pow(1.03,1/48)-1:.001+(faUnit('smart-life|market|'+w)-.5)*.09;f.value=clamp(Math.round(f.value*(1+rate)),1,1e15);}
+    }
+    p.lastTick=S.stats.weeks;
+  }
+  function phoneRetire(){
+    if(!S.phoneV1)return;phoneTick();const p=S.phoneV1;
+    for(const k of Object.keys(PHONE_FUNDS)){const f=p.funds[k];if(f.value){S.money+=f.value;p.transactions=[{week:S.stats.weeks,fund:k,action:'retire',amount:f.value},...p.transactions].slice(0,30);f.value=0;f.cost=0;}}
+  }
+
   // CLUBHOUSE: optional, career-local, deterministic fan simulation; no external service.
   const SNS_KINDS={daily:'일상',game:'경기 소감',contract:'계약 발표',transfer:'이적 발표',family:'가족·연애',asset:'집·자동차',career:'커리어 소식'};
   const SNS_REPLIES={thanks:'응원에 감사한다',explain:'차분하게 입장을 설명한다',ignore:'댓글에 대응하지 않는다',pushback:'강하게 반박한다'};
@@ -3910,6 +4151,7 @@ C: Cal Raleigh(1996)`;
   function afterValidate(x){if(!Object.hasOwn(x,'afterV1'))return true;const a=x.afterV1,e=x.endingV1;if(x.phase!=='RETIRED'||!e||!a||a.version!==1||!Array.isArray(a.history)||a.history.length>120||a.quarter!==a.history.length)return false;try{let b=afterInitial(e.metrics,e.id);for(const h of a.history){b=afterTransition(b,e.metrics,e.id,h.job,h.action,h.team,e.age);if(JSON.stringify(b.history.at(-1))!==JSON.stringify(h))return false;}return Object.keys(b).every(k=>JSON.stringify(b[k])===JSON.stringify(a[k]))&&Object.keys(a).length===Object.keys(b).length;}catch{return false;}}
 
   function retire() {
+    phoneRetire();
     memoryMoment("retire", "현역 은퇴를 선언했다.", "retire");
     const b=brandState(),a=brandInfo();if(a.franchise){const honor=a.legend?'영구결번 기념':'구단 은퇴식';const key=S.team+' '+honor;if(!b.honors.includes(key)){b.honors.push(key);S.awards.push(`${S.year} ${teamInfo(S.team).name} ${honor}`);actualNews(`${S.name}, ${honor}`, '한 구단에서 쌓은 커리어와 팬들의 지지를 기념한다.','retire');}}
     b.extension=null;S.phase = 'RETIRED';
@@ -3941,15 +4183,15 @@ C: Cal Raleigh(1996)`;
   }
 
   return {
-    get S() { return S; }, AFTER_JOBS, AFTER_ACTIONS, afterInfo, afterAdvance, endingInfo, storyInfo,storyEvent, SNS_KINDS,SNS_REPLIES,snsInfo,snsSources,snsPost,snsRespond, DIFFICULTIES,difficulty, slotList,selectSlot,slotBackup,allBackup,inspectAll,restoreAll,restoreToSlot,deleteSlot, draftOutlook, brandInfo, npcBrand, militaryInfo, militaryLabel, npcWorld, npcRetiredList, npcRoster, npcPower, npcDepth, npcCompHistory, npcSnapshotName, faEligibility, faProfile, faComp, faGradeFor, strategyInfo, quietNotice, noticeInbox, collectNotices, seasonEndWeek, autoSeasonTarget, autoTargetReached, npcLeaders, faYears, careerLife, chapter, archiveCareer, archives, actualNews, newGame, save, load, inspectBackup, restoreBackup, hasSave, wipe, rollTalent,
+    get S() { return S; }, positionInfo, positionName, positionAdvice, PHONE_FUNDS, phoneInfo, phoneRead, phoneLog, phoneInvest, phoneSchedule, AFTER_JOBS, AFTER_ACTIONS, afterInfo, afterAdvance, endingInfo, storyInfo,storyEvent, SNS_KINDS,SNS_REPLIES,snsInfo,snsSources,snsPost,snsRespond, DIFFICULTIES,difficulty, slotList,selectSlot,slotBackup,allBackup,inspectAll,restoreAll,restoreToSlot,deleteSlot, draftOutlook, brandInfo, npcBrand, militaryInfo, militaryLabel, npcWorld, npcRetiredList, npcRoster, npcPower, npcDepth, npcCompHistory, npcSnapshotName, faEligibility, faProfile, faComp, faGradeFor, strategyInfo, quietNotice, noticeInbox, collectNotices, seasonEndWeek, autoSeasonTarget, autoTargetReached, npcLeaders, faYears, careerLife, chapter, archiveCareer, archives, actualNews, newGame, save, load, inspectBackup, restoreBackup, hasSave, wipe, rollTalent,
     won, usd, grade, dateStr, ovr, batOVR, pitOVR, velScore, repScore, affiliation, myColors, teamInfo, roleLabel, batRole, pitRole,
     setRoster, rosterText, rosterInfo, estRanks, awardBadges, spendInfo, toggleStaff, buyFacility, doGive, campInfo, setCamp, campActive, campNeedsPlan, requestState, requestTrade, requestPosting, negotiate, negoChance, clauseText, previewDemand: applyDemand, fallbackOffer, actions, trainingList, planWeek, finishWeek, keyPlayOptions, applyKeyResult, preSimFinal, playerForPlay, makeOppPitcher, makeOppBatter,
     resolve, standings, inRegular, isOffseason, league, seasonCfg, fmtAvg, fmtOps, fmtEra, fmtIp, war, seasonSummary, careerTotals,
-    contact, reply, endRelation, reconnect, reconnectWait, obsessInfo, talkTopics, talkFinish, choiceInfo, loveInfo, cheating, mainLove, dateRiskOf: (pid) => dateRisk(DATE_PLACES.find((x) => x.id === pid)), canContact, doDate, gift, confess, proposeCheck, propose, dateBlocked, relStage, STAGE_NAME, heroLine,
-    FPOS, fpos, setFpos(k) { if (FPOS[k]) { S.fpos = k; addLog(`포지션을 ${FPOS[k].name}로 바꿨다.`); save(); } },
+    contact, reply, endRelation, reconnect, reconnectWait, obsessInfo, talkTopics, talkMark, talkFollow, talkGreeting, talkFinish, choiceInfo, loveInfo, cheating, mainLove, dateRiskOf: (pid) => dateRisk(DATE_PLACES.find((x) => x.id === pid)), canContact, doDate, gift, confess, proposeCheck, propose, dateBlocked, relStage, STAGE_NAME, heroLine,
+    FPOS, fpos, setFpos(k) { if (isBatter()&&FPOS[k]&&!S.pending.some(e=>e.type==='positionOffer')) { S.fpos = k; addLog(`포지션을 ${FPOS[k].name}로 바꿨다.`); save(); } },
     buyHouse, sellHouse, buyCar, sellCar, lessonCost, derbyResult, simDerby, addLog, advance, PKEYS, fenceDist,
     weekSeries, period, timeline, PERIOD_INFO, amateur, amCal, chartLabel, LEVEL_LABEL, POS_LABEL, ATTR_NAME, PITCH_ORDER, HS_CAL, ROUNDS, isBatter, isPitcher, clamp, rnd, ri, pick, chance,
     // 테스트용
-    _sim: { amateurMlbOffers, batPA, pitPA, simHalf, simOuting, simGame, blankStats },
+    _sim: { positionOfferTick, amateurMlbOffers, batPA, pitPA, simHalf, simOuting, simGame, blankStats },
   };
 })();

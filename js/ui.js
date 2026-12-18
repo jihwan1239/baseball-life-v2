@@ -5,7 +5,7 @@ const UI = (() => {
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const G = () => Game.S;
-  const view = { tab: 'home', season: 'cur', chart: 'auto', sprayF: 'all', pitchF: 'all', pitchMode: 'dot', life: 'love', asset: 'house' };
+  const view = { tab: 'home', season: 'cur', chart: 'auto', sprayF: 'all', pitchF: 'all', pitchMode: 'dot', phoneApp: 'home', phoneFrom: 'home', phonePerson: null, asset: 'house' };
   let busy = false, autoStop = false, lastFocus = null;
   let inboxPage = 0;
   let seasonSection='mine';
@@ -100,7 +100,7 @@ const UI = (() => {
     const root = $('#modal-root');
     if (!o) { open = false; root.className = ''; root.innerHTML = ''; $('#app').inert = false; document.body.classList.remove('modal-open'); if(lastFocus?.isConnected) lastFocus.focus({preventScroll:true}); return; }
     open = true; root.className = 'on'; $('#app').inert = true; document.body.classList.add('modal-open');
-    root.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(o.title ? String(o.title).replace(/<[^>]*>/g,'') : '게임 알림')}" tabindex="-1">${o.title ? `<h2>${o.title}</h2>` : ''}<div class="s-body"></div><div class="s-btns ${o.row ? 'row' : ''}"></div></div>`;
+    root.innerHTML = `<div class="sheet ${o.className||''}" role="dialog" aria-modal="true" aria-label="${esc(o.title ? String(o.title).replace(/<[^>]*>/g,'') : '게임 알림')}" tabindex="-1">${o.title ? `<h2>${o.title}</h2>` : ''}<div class="s-body"></div><div class="s-btns ${o.row ? 'row' : ''}"></div></div>`;
     const body = $('.s-body', root);
     if (typeof o.body === 'string') body.innerHTML = o.body; else if (o.body) body.appendChild(o.body);
     const close = () => nextSheet();
@@ -125,16 +125,17 @@ const UI = (() => {
     if (!S) return intro();
     if (S.phase === 'RETIRED') return ending();
     const s = $('#screen');
-    s.className = 'screen' + (view.tab==='home'?' has-week-dock':'');
-    s.innerHTML = ({ home, season, player, life, record })[view.tab]() + (view.tab==='home'?weekDock():'') + tabbar();
+    s.className = 'screen' + (view.tab==='home'?' has-week-dock':view.tab==='phone'?' smart-screen':'');
+    s.innerHTML = view.tab==='phone'?phoneApp():({ home, season, player, record })[view.tab]() + (view.tab==='home'?weekDock():'') + tabbar();
     s.onclick = onClick;
+    const history=s.querySelector?.('.smart-chat-history');if(history)history.scrollTop=history.scrollHeight;
     $$('[data-fold]',s).forEach(d=>d.addEventListener('toggle',()=>{foldPrefs[d.dataset.fold]=d.open;try{localStorage.setItem('careerHigh.fold.v1',JSON.stringify(foldPrefs));}catch{}}));
     $$('.seg button,.chips button',s).forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('on'))));
     $$('.tbl-wrap',s).forEach(el=>{el.tabIndex=0;el.setAttribute('aria-label','기록 표 · 좌우 스크롤');});
   }
   function tabbar() {
-    const t = [['home', '홈'], ['season', '시즌'], ['player', '선수'], ['life', '라이프'], ['record', '기록']];
-    return `<div class="tabbar"><nav aria-label="주 메뉴">${t.map(([k, n]) => `<button data-tab="${k}" aria-current="${view.tab===k?'page':'false'}" class="${view.tab === k ? 'on' : ''}">${IC[k]}${n}</button>`).join('')}</nav></div>`;
+    const t = [['home', '홈'], ['season', '시즌'], ['player', '선수'], ['phone', '스마트폰'], ['record', '기록']];
+    return `<div class="tabbar"><nav aria-label="주 메뉴">${t.map(([k, n]) => `<button data-tab="${k}" aria-current="${view.tab===k?'page':'false'}" class="${view.tab === k ? 'on' : ''}">${IC[k]}${n}${k==='phone'?phoneBadge(Game.phoneInfo().total):''}</button>`).join('')}</nav></div>`;
   }
   function header(title) {
     return `<div class="hdr"><div><h1>${title}</h1><div class="date">${Game.dateStr()} · ${esc(Game.affiliation())}</div></div><button class="icon-btn" data-a="settings" aria-label="설정">${IC.gear}</button></div>`;
@@ -246,12 +247,12 @@ const UI = (() => {
         </div>
       </div>
       <div class="card"><div class="card-t"><h3>뉴스센터</h3><small>기사 · 알림 · 이적</small></div><button class="li" data-a="inbox"><div class="ic">${IC.book}</div><div class="tx"><b>${Game.noticeInbox()[0]?esc(Game.noticeInbox()[0].title):'받은 알림 보기'}</b><small>${Game.noticeInbox()[0]?esc(Game.noticeInbox()[0].date):'훈련·팬레터·시즌 안내를 모아 봅니다'}</small></div><span class="chev">${IC.chev}</span></button></div>
-      <div class="card sns-shortcut"><button class="li" data-sns-open><div class="ic">${IC.fan}</div><div class="tx"><b>CLUBHOUSE</b><small>${Game.snsInfo().active?`팔로워 ${snsNumber(Game.snsInfo().followers)} · 팬 호감도 ${Game.snsInfo().approval}`:'선수 개인 SNS · 팬들과 소통하기'}</small></div><span class="chev">${IC.chev}</span></button></div>
+      <div class="card sns-shortcut"><button class="li" data-sns-open><div class="ic">${IC.fan}</div><div class="tx"><b>슈퍼스타그램</b><small>${Game.snsInfo().active?`팔로워 ${snsNumber(Game.snsInfo().followers)} · 팬 호감도 ${Game.snsInfo().approval}`:'선수 개인 SNS · 팬들과 소통하기'}</small></div><span class="chev">${IC.chev}</span></button></div>
       ${military.active?'':foldCard('strategy',strategyCard(),Game.strategyInfo().slump?'슬럼프 · 관리 필요':Game.roleLabel()||'훈련 및 컨디션 관리',Game.strategyInfo().slump)}
       ${foldCard('period',periodCard(),Game.period().name)}
       ${foldCard('brand',brandCard(),['KBO','MLB'].includes(S.phase)?Game.brandInfo().tier:'')}
       ${urgentMilitary?'':foldCard('military',militaryCard(),military.label)}
-      ${foldCard('journey',journeyCard(),Game.chapter())}${!Game.amateur() ? foldCard('assets',ownCard(), '보유 자산 · 라이프') : ''}
+      ${foldCard('journey',journeyCard(),Game.chapter())}${!Game.amateur() ? foldCard('assets',ownCard(), '보유 자산 · 스마트폰') : ''}
       `;
   }
   const AUTO_STRATEGIES={balanced:'균형 육성',weakness:'약점 집중',manager:'감독 선호',condition:'컨디션 우선',competition:'주전 경쟁 우선'};
@@ -283,7 +284,7 @@ const UI = (() => {
     const S = G();
     const h = HOUSES.find((x) => x.id === S.house);
     const c = S.car ? CARS.find((x) => x.id === S.car) : null;
-    return `<div class="card own-card" data-own="1"><div class="card-t"><h3>내 집 · 내 차</h3><small>${S.houses.length - 1 + S.cars.length ? `집 ${S.houses.length}채 · 차 ${S.cars.length}대` : '라이프 탭에서 살 수 있어요'}</small></div>
+    return `<div class="card own-card" data-own="1"><div class="card-t"><h3>내 집 · 내 차</h3><small>${S.houses.length - 1 + S.cars.length ? `집 ${S.houses.length}채 · 차 ${S.cars.length}대` : '스마트폰에서 살 수 있어요'}</small></div>
       <div class="own-grid"><div class="own-it">${assetPhoto(h.id, h.name)}<b>${h.name}</b></div><div class="own-it">${c ? assetPhoto(c.id, c.name) : '<div class="own-empty">차 없음</div>'}<b>${c ? c.name : '뚜벅이'}</b></div></div></div>`;
   }
   const momentKinds=['school','draft','debut','homer','win','injury','comeback','family','contract','trophy','award','rival','national','retire','game'];
@@ -560,40 +561,111 @@ const UI = (() => {
   // CLUBHOUSE: optional player feed inside Life, existing theme tokens only.
   let snsLimit=10;
   const snsNumber=n=>Number(n).toLocaleString('ko-KR');
-  function snsCard(){const s=Game.snsInfo(),S=G();return `<div class="card sns-profile"><div class="card-t"><h3>CLUBHOUSE</h3><small>선수 개인 SNS</small></div><div class="sns-identity"><div class="sns-avatar">${photo('player')}</div><div><b>${esc(S.name)} <span class="sns-verified" aria-label="선수 계정">✓</span></b><small>@player_${S.num} · ${esc(Game.affiliation())}</small></div></div><div class="sns-metrics"><div><small>팔로워 ${s.active?'':'(예상)'}</small><b>${snsNumber(s.followers)}</b></div><div><small>팬 호감도</small><b>${s.approval}<small> / 100</small></b></div><div><small>게시물</small><b>${s.nextId-1}</b></div></div><button class="btn sns-write" data-sns-compose ${!s.canPost||s.hasPending?'disabled':''}>＋ 새 게시물 작성</button><p class="hint">${s.hasPending?'중요 이벤트를 먼저 확인하세요.':!s.canPost?'이번 주 게시물을 이미 작성했습니다.':'게시물은 주 1회 · 선택 사항이며 게임 시간이 지나지 않습니다.'}</p><p class="hint">${esc(Game.difficulty().name)} 난이도 · 최근 성적과 게시물 종류에 따라 팬 반응 변화${s.active?' · 광고 가치 '+Math.round((s.approval-60)*.2)+'% 보정':''}</p></div>`;}
+  function snsCard(){const s=Game.snsInfo(),S=G();return `<div class="card sns-profile"><div class="card-t"><h3>내 프로필</h3><small>선수 개인 SNS</small></div><div class="sns-identity"><div class="sns-avatar">${photo('player')}</div><div><b>${esc(S.name)} <span class="sns-verified" aria-label="선수 계정">✓</span></b><small>@player_${S.num} · ${esc(Game.affiliation())}</small></div></div><div class="sns-metrics"><div><small>팔로워 ${s.active?'':'(예상)'}</small><b>${snsNumber(s.followers)}</b></div><div><small>팬 호감도</small><b>${s.approval}<small> / 100</small></b></div><div><small>게시물</small><b>${s.nextId-1}</b></div></div><button class="btn sns-write" data-sns-compose ${!s.canPost||s.hasPending?'disabled':''}>＋ 새 게시물 작성</button><p class="hint">${s.hasPending?'중요 이벤트를 먼저 확인하세요.':!s.canPost?'이번 주 게시물을 이미 작성했습니다.':'게시물은 주 1회 · 선택 사항이며 게임 시간이 지나지 않습니다.'}</p><p class="hint">${esc(Game.difficulty().name)} 난이도 · 최근 성적과 게시물 종류에 따라 팬 반응 변화${s.active?' · 광고 가치 '+Math.round((s.approval-60)*.2)+'% 보정':''}</p></div>`;}
   function snsPostCard(p,readOnly=false){const s=G(),crit=p.count?Math.round(100*p.critic/p.count):0;return `<article class="card sns-post"><div class="sns-identity"><div class="sns-avatar small">${photo('player')}</div><div><b>${esc(s.name)}</b><small>${esc(p.date)} · ${esc(Game.SNS_KINDS[p.kind])}</small></div><span class="sns-tag">${esc(Game.SNS_KINDS[p.kind])}</span></div><p class="sns-text">${esc(p.text)}</p>${p.image?`<div class="sns-art">${momentImage(p.image)}<small>가상 커리어 이미지</small></div>`:''}<div class="sns-post-metrics"><span>♡ ${snsNumber(p.likes)}</span><span>댓글 ${snsNumber(p.count)}</span><span class="${crit>=35?'sns-negative':''}">비판 ${crit}%</span></div><details class="sns-comments"><summary>대표 댓글 ${p.comments.length}개 보기 <span>⌄</span></summary>${p.comments.map(c=>`<div class="sns-comment"><span class="sns-user-icon">${esc(c.user.charAt(0).toUpperCase())}</span><div><b>${esc(c.user)}</b> <small>${c.negative?'비판':'응원'}</small><p>${esc(c.text)}</p><small>좋아요 ${snsNumber(c.likes)}</small></div></div>`).join('')}</details>${p.response?`<div class="sns-response"><small>선택한 대응</small><b>${esc(Game.SNS_REPLIES[p.response])}</b></div>`:p.critic&&!readOnly?`<button class="btn sub sns-reply" data-sns-reply="${p.id}" ${G().pending.length||!Game.snsInfo().canReply?'disabled':''}>댓글 대응 선택</button>`:''}</article>`;}
-  function snsFeed(){const s=Game.snsInfo();return snsCard()+`<div class="sns-feed-heading"><b>내 게시물</b><small>최근 ${s.posts.length}개 보관</small></div>${s.posts.slice(0,snsLimit).map(p=>snsPostCard(p)).join('')||'<div class="card empty">첫 게시물을 작성해 보세요.<br>계약, 경기, 일상 이야기를 팬들과 나눌 수 있습니다.</div>'}${s.posts.length>snsLimit?'<button class="btn sub" data-sns-more>이전 게시물 더 보기</button>':''}<p class="hint">팔로워와 댓글은 게임에서 생성된 가상 반응입니다. 실제 인터넷에 게시되지 않습니다.</p>`;}
+  function snsFeed(){const s=Game.snsInfo();return snsCard()+(Game.phoneInfo().sns?`<button class="btn sub full" data-sns-read>새 댓글 ${Game.phoneInfo().sns}개 · 알림 읽음 처리</button>`:'')+`<div class="sns-feed-heading"><b>내 게시물</b><small>최근 ${s.posts.length}개 보관</small></div>${s.posts.slice(0,snsLimit).map(p=>snsPostCard(p)).join('')||'<div class="card empty">첫 게시물을 작성해 보세요.<br>계약, 경기, 일상 이야기를 팬들과 나눌 수 있습니다.</div>'}${s.posts.length>snsLimit?'<button class="btn sub" data-sns-more>이전 게시물 더 보기</button>':''}<p class="hint">팔로워와 댓글은 게임에서 생성된 가상 반응입니다. 실제 인터넷에 게시되지 않습니다.</p>`;}
   function snsCompose(){const choices=Game.snsSources();let selected='daily';sheet({title:'새 게시물',body:`<div class="sns-compose"><label for="sns-source">게시물 소재</label><select id="sns-source"><option value="daily">직접 작성 · 일상</option>${choices.map(c=>`<option value="${c.id}">${esc(Game.SNS_KINDS[c.kind])} · ${esc(c.label)}</option>`).join('')}</select><label for="sns-text">본문</label><textarea id="sns-text" rows="5" maxlength="280" placeholder="팬들에게 전하고 싶은 이야기를 적어 보세요."></textarea><small id="sns-length">0 / 280</small><label class="sns-image-option" hidden><input id="sns-image" type="checkbox"> 기존 커리어 이미지 첨부</label><div id="sns-preview"></div><p class="hint">한 주에 한 번 작성할 수 있습니다. 사생활 공개 여부는 직접 결정하세요.</p><button class="btn" id="sns-publish">게시하기</button></div>`,buttons:[{label:'취소',cls:'sub'}],onRender:(body,close)=>{const sel=$('#sns-source',body),text=$('#sns-text',body),img=$('#sns-image',body),preview=$('#sns-preview',body),count=$('#sns-length',body);const sync=()=>{count.textContent=text.value.length+' / 280';};const update=()=>{selected=sel.value;const c=choices.find(x=>x.id===selected);text.value=c?.text?.slice(0,280)||'';img.checked=false;img.parentElement.hidden=!c?.img;preview.innerHTML='';sync();};sel.onchange=update;text.oninput=sync;img.onchange=()=>{const c=choices.find(x=>x.id===selected);preview.innerHTML=img.checked&&c?.img?`<div class="sns-art">${momentImage(c.img)}</div>`:'';};$('#sns-publish',body).onclick=()=>{const r=Game.snsPost(selected,text.value,img.checked);if(!r.ok)return toast(r.error);close();snsLimit=10;render();toast('게시물이 등록됐습니다.');};}});}
   function snsReply(id){const p=Game.snsInfo().posts.find(p=>p.id===id);if(!p)return;sheet({title:'팬 댓글에 대응하기',body:`<p class="small">댓글 ${snsNumber(p.count)}개 중 비판 여론 ${p.count?Math.round(p.critic/p.count*100):0}%</p><p class="hint">게시물마다 한 번, 주당 한 번만 선택할 수 있습니다. 대응에 따라 팬 호감도, 멘탈, 인기 또는 감독 신뢰가 변합니다.</p>`,buttons:[...Object.entries(Game.SNS_REPLIES).map(([k,label])=>({label:esc(label),cls:k==='pushback'?'sub':'',onClick:()=>{const r=Game.snsRespond(id,k);render();toast(r.ok?r.text:r.error);}})),{label:'나중에',cls:'sub'}]});}
 
-  function life() {
-    const S = G();
-    let h = `${header('라이프')}<div class="seg"><button data-life="love" class="${view.life === 'love' ? 'on' : ''}">연애</button><button data-life="asset" class="${view.life === 'asset' ? 'on' : ''}">집 · 차</button><button data-life="spend" class="${view.life === 'spend' ? 'on' : ''}">투자 · 기부</button><button data-life="sns" class="${view.life === 'sns' ? 'on' : ''}">SNS</button></div>`;
-    if(view.life==='sns')return h+snsFeed();
-    if (view.life === 'love') {
-      if (S.phase === 'HS') return h + `<div class="card"><div class="empty">지금은 야구에 집중할 때예요.<br>프로에 입단해 성인이 되면 새로운 만남이 시작돼요.</div></div>`;
-      const secN = Object.keys(S.secret || {}).filter((k) => S.secret[k]).length;
-      const mainId = Game.mainLove();
-      h += `${mainId ? `<div class="card"><div class="kv"><span>${S.spouse ? '배우자' : '연인'}</span><b>${HEROINES.find((x) => x.id === mainId).name}</b></div>${secN || S.sus > 0 ? `<div class="gauge sus">의심${bar(S.sus, 100, 'bad')}<em>${Math.round(S.sus)}</em></div><p class="hint" style="margin:6px 0 0">${secN ? `비밀 연인 ${secN}명 · 의심도가 높을수록 들킬 확률이 올라가요. 매주 조금씩 줄어요.` : '의심이 조금씩 가라앉는 중이에요.'}</p>` : ''}</div>` : ''}
-        <div class="heroes">${HEROINES.map((x) => {
-          const r = S.rel[x.id];
-          if (!r) {
-            const hint = x.mlbOnly ? '메이저리그에서 만나요' : x.kboOnly ? 'KBO 구단에서 만나요' : x.injury ? '다쳤을 때 만나요' : x.fame ? '인기가 오르면 만나요' : '곧 만나요';
-            return `<div class="hero locked"><div class="ph">?</div><div class="meta"><b>???</b><small>${hint}</small></div></div>`;
-          }
-          if (r.ended) return `<button class="hero ended" data-hero="${x.id}"><div class="ph">${x.name.slice(-2)}${photo(x.id)}<span class="tag st">인연 끝</span></div><div class="meta"><b>${x.name}</b><small>${x.age}세 · ${x.job}</small></div></button>`;
-          const st = Game.relStage(r.aff, x.id);
-          return `<button class="hero" data-hero="${x.id}"><div class="ph">${x.name.slice(-2)}${photo(x.id)}<span class="tag ${S.obsess && S.obsess[x.id] ? 'obs' : st === 7 ? 'secret' : st >= 4 ? 'bad' : 'team'} st">${S.obsess && S.obsess[x.id] ? '집착' : r.aff >= 100 ? Game.STAGE_NAME[st] + ' ♥MAX' : Game.STAGE_NAME[st]}</span></div><div class="meta"><b>${x.name}</b><small>${x.age}세 · ${x.job}</small>${bar(r.aff, 100, 'pink')}</div></button>`;
-        }).join('')}</div>
-        <p class="hint">연락은 사람마다 주 1회 무료예요. 데이트는 그 주의 행동을 써요.</p>`;
-      return h;
+  const PHONE_APPS=[
+    ['sns','슈퍼스타그램'],['chat','가가오톡'],['date','데이트맵'],['house','집구석'],['car','카마켓'],['finance','토스볼'],['donate','나눔온'],['news','스포츠데일리'],['calendar','캘린더']
+  ];
+  const phoneName=k=>PHONE_APPS.find(a=>a[0]===k)?.[1]||'스마트폰';
+  const phoneIcon=k=>`<img class="smart-app-icon" src="images/phone/${k}.png" alt="" width="64" height="64" decoding="async">`;
+  function phoneBadge(n){return n?`<span class="smart-badge" aria-label="새 알림 ${n}건">${n>99?'99+':n}</span>`:'';}
+  function openPhone(app='home',id=null){
+    if(busy||open)return;
+    if(view.tab!=='phone')view.phoneFrom=view.tab;
+    view.tab='phone';view.phoneApp=app;view.phonePerson=id;
+    if(app==='sns'){snsLimit=10;}
+    if(app==='house'||app==='car')view.asset=app;
+    if(app==='news')Game.phoneRead('news');
+    render();window.scrollTo(0,0);
+  }
+  function closePhone(){view.tab=['home','season','player','record'].includes(view.phoneFrom)?view.phoneFrom:'home';view.phoneApp='home';view.phonePerson=null;render();window.scrollTo(0,0);}
+  function phoneStatus(){return `<div class="smart-status"><span>MY PHONE</span><span class="smart-status-right" aria-label="게임 내 스마트폰"><i class="smart-signal"></i><i class="smart-battery"></i></span></div>`;}
+  function phoneHome(){
+    const S=G(),p=Game.phoneInfo();
+    const alerts=[];
+    if(p.chat)alerts.push(`<button data-phone-open="chat" class="smart-notice">${phoneIcon('chat')}<span><b>가가오톡 · ${esc(p.invite.name)}</b><small>${esc(p.invite.text)}</small></span>${phoneBadge(1)}</button>`);
+    if(p.sns)alerts.push(`<button data-phone-open="sns" class="smart-notice">${phoneIcon('sns')}<span><b>슈퍼스타그램</b><small>새 대표 댓글 ${p.sns}개</small></span>${phoneBadge(p.sns)}</button>`);
+    if(p.calendar)alerts.push(`<button data-phone-open="calendar" class="smart-notice">${phoneIcon('calendar')}<span><b>캘린더 · 이번 주 일정</b><small>${esc(p.plans.find(v=>v.week===S.stats.weeks).text)}</small></span>${phoneBadge(p.calendar)}</button>`);
+    if(p.news)alerts.push(`<button data-phone-open="news" class="smart-notice">${phoneIcon('news')}<span><b>스포츠데일리</b><small>이번 주 뉴스 및 일반 알림 ${p.news}건</small></span>${phoneBadge(p.news)}</button>`);
+    return `<div class="smart-home">${phoneStatus()}<div class="smart-home-head"><div><small>${S.year} 시즌 · ${esc(Game.period().name)}</small><h1>${Math.floor(S.week/4)+1}월 ${S.week%4+1}주</h1></div><button data-phone-close class="smart-close">닫기</button></div>
+    <div class="smart-owner"><div class="smart-portrait">${photo('player')}</div><div><small>${esc(S.name)} · ${esc(Game.affiliation())}</small><strong>${Game.won(S.money)}</strong><small>보유 현금${p.invested?' · 금융자산 '+Game.won(p.invested):''}</small></div><span class="smart-owner-count">알림 ${p.total}건</span></div>
+    <div class="smart-app-grid">${PHONE_APPS.map(([k,name])=>`<button data-phone-open="${k}" class="smart-app"><span class="smart-app-art">${phoneIcon(k)}${phoneBadge(p[k]||0)}</span><span>${name}</span></button>`).join('')}</div>
+    <section class="smart-notices"><h2>최근 알림</h2>${alerts.join('')||'<p>새로운 알림이 없습니다.</p>'}</section>
+    <button class="smart-return" data-phone-close>야구 화면으로 돌아가기 ${IC.chev}</button><div class="smart-gesture"></div></div>`;
+  }
+  function phoneApp(){
+    const k=view.phoneApp||'home';if(k==='home')return phoneHome();
+    const map={sns:snsFeed,chat:phoneContacts,date:phoneDates,house:phoneAssets,car:phoneAssets,finance:phoneFinance,donate:()=>spendView('donate'),news:phoneNews,calendar:phoneCalendar};
+    const inChat=k==='chat'&&view.phonePerson;
+    return `<div class="smart-shell app-${k}"><header class="smart-app-head">${phoneStatus()}<div class="smart-app-title"><button class="smart-back" data-phone-back aria-label="${inChat?'대화 목록':'스마트폰 홈'}">‹</button>${phoneIcon(k)}<h1>${phoneName(k)}</h1><button class="smart-exit" data-phone-close aria-label="스마트폰 닫기">닫기</button></div></header>
+    <div class="smart-app-body">${(map[k]||phoneHome)()}</div>
+    <nav class="smart-bottom" aria-label="스마트폰 메뉴"><button data-phone-back>${IC.chev}<span>뒤로</span></button><button data-phone-open="home">${IC.home}<span>휴대폰 홈</span></button><button data-phone-close>${IC.phone}<span>야구 복귀</span></button></nav></div>`;
+  }
+  function phoneContacts(){
+    const S=G(),p=Game.phoneInfo(),id=view.phonePerson;
+
+    if(id==='family'||id==='club'){
+      const family=id==='family',label=family?'가족 소식':'구단 소식',rows=(S.log||[]).filter(l=>family?/부모|가족|결혼|효도|용돈/.test(l.t):/구단|계약|훈련|감독|경기|입단/.test(l.t)).slice(0,6).reverse();
+      return `<section class="card"><div class="card-t"><h3>${label}</h3><small>커리어 기록</small></div><p class="hint">실제 게임 진행 중 기록된 소식입니다.</p></section><div class="smart-chat-area">${rows.map(l=>`<small class="smart-chat-date">${esc(l.d)}</small><div class="smart-bubble her">${esc(l.t)}</div>`).join('')||'<p class="hint">아직 새로운 소식이 없어요.</p>'}</div><button class="btn full" data-phone-open="${family?'donate':'calendar'}">${family?'효도 · 가족 지원':'팀 일정 확인'}</button><button class="btn sub full" data-phone-open="news">뉴스 보기</button>`;
     }
-    if (S.phase === 'HS') return h + `<div class="card"><div class="empty">아직 학생이라 모아둔 돈이 없어요.<br>계약금과 연봉으로 집과 차를 살 수 있어요.</div></div>`;
-    if (view.life === 'spend') return h + spendView();
+    const h=HEROINES.find(h=>h.id===id&&S.rel[id]);
+    if(h){const r=S.rel[id],rows=p.chats[id]||[],invite=p.invite?.id===id?p.invite:null;
+      return `<section class="card smart-chat-profile"><div class="smart-chat-avatar">${photo(id)}</div><div><b>${esc(h.name)}</b><small>${r.ended?'인연 끝':Game.STAGE_NAME[Game.relStage(r.aff,id)]+' · 친밀도 '+Math.round(r.aff)+'/100'}</small></div><button class="mini sub" data-hero="${id}">프로필</button></section>
+      <div class="smart-chat-area smart-chat-history" role="log" aria-label="지난 대화">${phoneChatHistory(rows,invite,h)}${!rows.length&&!invite?'<p class="hint">아직 저장된 대화가 없습니다.</p>':''}</div>
+      <section class="card smart-chat-actions">${r.ended?`<button class="btn sub full" data-hero="${id}">인연 다시 확인하기</button>`:`<button class="btn full" data-phone-call="${id}" ${Game.canContact(id)&&!S.pending.length?'':'disabled'}>${Game.canContact(id)?'답장 · 대화하기':'이번 주 대화 완료'}</button><button class="btn sub" data-phone-date="${id}" ${Game.dateBlocked(id)||S.pending.length?'disabled':''}>데이트 약속 잡기</button><button class="btn sub" data-hero="${id}">선물 · 고백 · 관계 관리</button>`}<p class="hint">연락은 사람마다 주 1회 무료, 데이트는 한 주의 행동을 사용합니다.</p></section>`;
+    }
+    const known=HEROINES.filter(h=>S.rel[h.id]),unknown=HEROINES.filter(h=>!S.rel[h.id]),main=Game.mainLove(),secN=Object.keys(S.secret||{}).filter(k=>S.secret[k]).length;
+    return `${main?`<section class="card"><div class="kv"><span>${S.spouse?'배우자':'연인'}</span><b>${esc(HEROINES.find(h=>h.id===main).name)}</b></div>${secN||S.sus>0?`<div class="gauge sus">의심${bar(S.sus,100,'bad')}<em>${Math.round(S.sus)}</em></div><p class="hint">${secN?'비밀 연인 '+secN+'명 · 의심도가 높아지면 들킬 위험이 커져요.':'의심이 조금씩 가라앉는 중이에요.'}</p>`:''}</section>`:''}
+      <section class="card smart-contacts"><div class="card-t"><h3>대화 목록</h3><small>${known.length}명</small></div>${known.map(h=>{const r=S.rel[h.id],last=p.chats[h.id]?.at(-1),v=p.invite?.id===h.id;return `<button class="smart-contact" data-phone-chat="${h.id}"><div class="smart-chat-avatar">${photo(h.id)}</div><div><b>${esc(h.name)} <small>${r.ended?'인연 끝':Game.STAGE_NAME[Game.relStage(r.aff,h.id)]}</small></b><span>${esc(v?p.invite.text:last?.text||h.job+' · 대화 시작하기')}</span></div>${phoneBadge(v&&p.chat?1:0)}</button>`;}).join('')||'<p class="empty">아직 대화할 수 있는 인연이 없습니다.</p>'}</section>
+      <section class="card"><div class="card-t"><h3>가족 · 소속팀</h3><small>기록 채널</small></div><button class="smart-contact" data-phone-chat="family"><div class="smart-chat-avatar smart-channel">${IC.house}</div><div><b>가족</b><span>가족 소식 · 효도 관리</span></div>${IC.chev}</button><button class="smart-contact" data-phone-chat="club"><div class="smart-chat-avatar smart-channel">${IC.flag}</div><div><b>${esc(Game.affiliation())}</b><span>구단 소식 · 일정</span></div>${IC.chev}</button></section>
+      ${unknown.length?`<section class="card"><h3>아직 만나지 않은 인연</h3>${unknown.map(x=>`<div class="kv"><span>???</span><small>${x.mlbOnly?'메이저리그에서 만나요':x.kboOnly?'KBO 구단에서 만나요':x.injury?'부상 시 만나요':x.fame?'인기 상승 후 만나요':'커리어 진행 중 만나요'}</small></div>`).join('')}</section>`:''}`;
+  }
+  function phoneCall(id){
+    const S=G(),h=HEROINES.find(h=>h.id===id);
+    if(!h||!S.rel[id]||!Game.canContact(id))return toast('이번 주 대화를 시작할 수 없어요.');
+    if(S.pending.length)return processPending();
+    const inv=Game.phoneInfo().invite,r=Game.contact(id);
+    chat(h,Game.talkTopics(id,3),'연락',(gain,fx)=>{const g=Game.talkFinish(id,gain,'call',fx);const ex=fx?Object.entries(fx).map(([k,v])=>`${{mental:'멘탈',fat:'피로',fame:'인기'}[k]||k} ${v>0?'+':''}${v}`).join(' · '):'';return `대화 끝 · 호감 ${g>=0?'+':''}${g}${ex?' · '+ex:''}`;},()=>{view.phonePerson=id;render();},[inv?.id===id?inv.text:r.line]);
+  }
+  function phoneDates(){
+    const S=G(),known=HEROINES.filter(h=>S.rel[h.id]&&!S.rel[h.id].ended);
+    return `<section class="card smart-date-lead"><div class="card-t"><h3>함께 보낼 시간</h3><small>${esc(Game.dateStr())}</small></div><p class="hint">상대를 고른 뒤 장소와 대화 선택을 통해 데이트를 진행합니다. 한 주가 지나갑니다.</p>${known.map(h=>`<button class="smart-contact" data-phone-date="${h.id}" ${Game.dateBlocked(h.id)||S.pending.length?'disabled':''}><div class="smart-chat-avatar">${photo(h.id)}</div><div><b>${esc(h.name)}</b><span>${esc(Game.dateBlocked(h.id)||Game.STAGE_NAME[Game.relStage(S.rel[h.id].aff,h.id)]+' · 호감 '+Math.round(S.rel[h.id].aff))}</span></div><span>${IC.chev}</span></button>`).join('')||'<p class="empty">아직 데이트 가능한 인연이 없습니다.</p>'}</section><section class="card"><div class="card-t"><h3>데이트 장소</h3></div><div class="smart-destinations">${DATE_PLACES.filter(p=>!p.special).map(p=>`<div><span>${esc(p.name)}</span><b>${Game.won(p.cost)}</b><small>${p.offseason?'비시즌 전용':p.needCar?'차량 필요':'피로 -'+p.cond}</small></div>`).join('')}</div><p class="hint">관계 단계가 높아지면 추가 장소가 열립니다.</p></section>`;
+  }
+  function phoneFinance(){
+    const S=G(),p=Game.phoneInfo(),locked=S.phase==='HS'||!!S.pending.length;
+    return `<section class="card smart-bank"><small>보유 금융자산</small><strong>${Game.won(p.invested+S.money)}</strong><div class="kv"><span>사용 가능 현금</span><b>${Game.won(S.money)}</b></div><div class="kv"><span>저축 · 투자 평가액</span><b>${Game.won(p.invested)}</b></div></section>
+      ${Object.entries(Game.PHONE_FUNDS).map(([k,v])=>{const f=p.funds[k],profit=f.value-f.cost;return `<section class="card smart-fund"><div class="card-t"><h3>${v.name}</h3><small>${k==='saving'?'저축':'가상 투자'}</small></div><p class="hint">${v.desc}</p><strong>${Game.won(f.value)}</strong><p class="smart-profit ${profit<0?'loss':'gain'}">${profit>=0?'+':'−'}${Game.won(Math.abs(profit))} ${f.cost?'('+((profit/f.cost)*100).toFixed(1)+'%)':''}</p><div class="row"><button class="btn full" data-phone-invest="${k}:deposit" ${locked||S.money<100000?'disabled':''}>입금 · 매수</button><button class="btn sub full" data-phone-invest="${k}:withdraw" ${locked||!f.value?'disabled':''}>출금 · 매도</button></div></section>`;}).join('')}
+      <section class="card"><div class="card-t"><h3>최근 거래</h3><small>${p.transactions.length}건</small></div>${p.transactions.slice(0,10).map(t=>`<div class="kv"><span>${Game.PHONE_FUNDS[t.fund].name} · ${t.action==='deposit'?'입금':t.action==='withdraw'?'출금':'은퇴 정산'}</span><b>${Game.won(t.amount)}</b></div>`).join('')||'<p class="hint">거래 기록이 없습니다.</p>'}<p class="hint">게임 내 가상 상품입니다. 현역 은퇴 시 금융상품은 현금으로 자동 정산되어 은퇴 자산에 포함됩니다.</p></section>${spendView('finance')}`;
+  }
+  function phoneInvestSheet(key,action){
+    const p=Game.phoneInfo(),max=action==='deposit'?Math.min(Math.floor(G().money),1e12):p.funds[key].value;
+    if(max<=0)return toast('거래할 금액이 없습니다.');
+    sheet({title:Game.PHONE_FUNDS[key].name+' · '+(action==='deposit'?'입금 / 매수':'출금 / 매도'),body:`<p>최대 ${Game.won(max)}</p><div class="field"><label for="smart-amount">거래 금액 (원)</label><input id="smart-amount" inputmode="numeric" type="number" min="${action==='deposit'?100000:1}" max="${max}" step="1" value="${Math.min(max,1000000)}"></div><div class="smart-presets"><button class="mini sub" data-amount="1000000">100만원</button><button class="mini sub" data-amount="10000000">1천만원</button><button class="mini sub" data-amount="${max}">최대</button></div><p class="hint">시간은 지나가지 않으며 해당 금액만 현금 잔고와 교환됩니다.</p><button id="smart-confirm" class="btn full">거래 확인</button>`,buttons:[{label:'취소',cls:'sub'}],onRender:(b,close)=>{const a=$('#smart-amount',b);$$('[data-amount]',b).forEach(x=>x.onclick=()=>a.value=Math.min(max,+x.dataset.amount));$('#smart-confirm',b).onclick=()=>{const r=Game.phoneInvest(key,action,Number(a.value));if(!r.ok)return toast(r.error);close();render();toast('거래가 완료되었습니다.');};}});
+  }
+  function phoneNews(){
+    const r=G().weekReportsV1?.[0]?.report,articles=r?.reportNews||[],notices=r?.reportNotices||[];
+    return `<section class="card"><div class="card-t"><h3>최근 주간 뉴스</h3><small>${esc(r?.title||Game.dateStr())}</small></div>${articles.length?newsList(articles):'<p class="hint">최근 주간 기사가 없습니다.</p>'}${notices.map(n=>`<div class="wr-notice"><b>${esc(n.title)}</b><p>${esc(n.text)}</p></div>`).join('')}</section><button class="btn full" data-a="inbox">통합 뉴스센터 · 검색 및 이적 소식</button>${G().news?.length?`<section class="card"><h3>전체 최신 기사</h3>${newsList(G().news.slice(0,10))}</section>`:''}`;
+  }
+  function phonePlanSheet(key){
+    const S=G(),p=key==='new'?null:Game.phoneInfo().plans.find(v=>v.week===Number(key));
+    sheet({title:'개인 일정 메모',body:`<div class="field"><label for="phone-plan-week">시점</label><select id="phone-plan-week" ${p?'disabled':''}>${Array.from({length:25},(_,i)=>`<option value="${S.stats.weeks+i}" ${p?.week===S.stats.weeks+i?'selected':''}>${i?i+'주 뒤':'이번 주'}</option>`).join('')}</select></div><div class="field"><label for="phone-plan-text">일정</label><input id="phone-plan-text" maxlength="60" placeholder="예: 데이트, 가족식사, 개인 훈련" value="${esc(p?.text||'')}"></div><button class="btn full" id="phone-plan-save">저장</button>`,buttons:[{label:'취소',cls:'sub'}],onRender:(b,close)=>{$('#phone-plan-save',b).onclick=()=>{const text=$('#phone-plan-text',b).value.trim();if(!text)return toast('일정 내용을 입력하세요.');const r=Game.phoneSchedule(Number($('#phone-plan-week',b).value),text);if(!r.ok)return toast(r.error);close();render();toast('일정을 저장했습니다.');};}});
+  }
+  function phoneCalendar(){
+    const S=G(),plans=Game.phoneInfo().plans,w=S.week,month=Math.floor(w/4),cal=Game.amateur()?Game.amCal():null,tl=Game.timeline();
+    return `<section class="card smart-calendar"><div class="card-t"><h3>${S.year}년 ${month+1}월</h3><small>${esc(Game.period().name)}</small></div><div class="smart-calendar-grid">${Array.from({length:4},(_,i)=>{const wk=month*4+i,p=tl.find(t=>wk>=t.from&&wk<t.from+t.n);return `<div class="${wk===w?'current':''}"><b>${i+1}주</b><small>${esc(cal?.[wk]?.name||p?.name||'일정')}</small>${wk===w?'<span>현재</span>':''}</div>`;}).join('')}</div><p>${esc(nextEventText())}</p></section>${periodCard()}<section class="card"><div class="card-t"><h3>개인 일정 메모</h3><button class="mini" data-phone-plan="new">추가</button></div>${plans.map(v=>`<div class="smart-plan-row"><div><b>${v.week===S.stats.weeks?'이번 주':(v.week-S.stats.weeks)+'주 뒤'}</b><small>${esc(v.text)}</small></div><button class="mini sub" data-phone-plan="${v.week}">수정</button><button class="mini sub" data-phone-plan-delete="${v.week}">삭제</button></div>`).join('')||'<p class="hint">예정된 개인 일정이 없습니다.</p>'}<p class="hint">메모는 자동으로 행동을 실행하지 않습니다. 이번 주 일정은 휴대폰 홈에 알림으로 표시됩니다.</p></section><section class="card"><div class="card-t"><h3>이번 주 계획</h3></div>${S.pending.length?'<button class="btn full" data-a="pendingNow">중요 이벤트 먼저 확인</button>':`<button class="btn full" data-a="recommendedNow">추천 훈련 · 주간 행동</button><button class="btn sub full" data-phone-open="date">데이트 일정 잡기</button><button class="btn sub full" data-a="autoSetup">자동 진행 설정</button>`}<p class="hint">훈련·휴식·데이트는 게임의 기존 주간 행동과 연동됩니다.</p></section>${S.weekReportsV1?.length?`<section class="card"><h3>최근 완료한 일정</h3>${S.weekReportsV1.map((v,i)=>`<button class="li" data-week-report="${i}"><span class="tx"><b>${esc(v.report.title)}</b><small>${esc(v.report.period.name)}</small></span>${IC.chev}</button>`).join('')}</section>`:''}`;
+  }
+
+  function phoneAssets() {
+    const S=G();let h='';
+    if(S.phase==='HS')return '<div class="card empty">성인이 되어 계약금과 연봉을 모으면 구매할 수 있어요.</div>';
     const tab = view.asset;
     const items = tab === 'house' ? HOUSES : CARS;
     h += `<div class="card"><div class="kv"><span>보유 자산</span><b>${Game.won(S.money)}</b></div>${S.phase === 'MLB' ? `<div class="kv"><span>달러 환산</span><b>${Game.usd(S.money / USD)}</b></div>` : ''}</div>
-      <div class="card"><div class="seg" style="margin-bottom:6px"><button data-asset="house" class="${tab === 'house' ? 'on' : ''}">집</button><button data-asset="car" class="${tab === 'car' ? 'on' : ''}">자동차</button></div>
+      <div class="card"><div class="card-t"><h3>${tab==='house'?'주거 매물':'자동차 매물'}</h3></div>
       ${items.map((it) => {
         const own = tab === 'house' ? S.houses.includes(it.id) : S.cars.includes(it.id);
         const cur = tab === 'house' ? S.house === it.id : S.car === it.id;
@@ -608,22 +680,23 @@ const UI = (() => {
     return h;
   }
 
-  function spendView() {
+  function spendView(section) {
     const S = G();
     const I = Game.spendInfo();
     const row = (ic, name, desc, price, act, imageId) => `<div class="shop-row ${imageId ? 'asset-row' : ''}">${imageId ? assetPhoto(imageId, name) : ''}<div class="ic">${ic}</div><div class="tx"><b>${name}</b><small>${desc}</small><span class="price">${price}</span></div><div class="act">${act}</div></div>`;
-    return `<div class="card"><div class="kv"><span>보유 자산</span><b>${Game.won(S.money)}</b></div>${I.fee ? `<div class="kv"><span>스태프 연봉 합계</span><b>연 ${Game.won(I.fee)}</b></div>` : ''}${I.donated ? `<div class="kv"><span>누적 기부</span><b>${Game.won(I.donated)}</b></div>` : ''}</div>
-      <div class="card"><div class="card-t"><h3>전담 스태프</h3><small>매달 급여가 나가요</small></div>
+    if(S.phase==='HS')return section==='finance'?'':'<div class="card empty">성인이 된 뒤 기부와 효도를 할 수 있어요.</div>';
+    return `<div class="card"><div class="kv"><span>보유 현금</span><b>${Game.won(S.money)}</b></div>${I.fee ? `<div class="kv"><span>스태프 연봉 합계</span><b>연 ${Game.won(I.fee)}</b></div>` : ''}${I.donated ? `<div class="kv"><span>누적 기부</span><b>${Game.won(I.donated)}</b></div>` : ''}</div>
+      ${section==='finance'?`<div class="card"><div class="card-t"><h3>전담 스태프</h3><small>매달 급여가 나가요</small></div>
         ${I.pro ? I.staff.map((x) => row(IC.player, x.name, x.desc, `연 ${Game.won(x.fee)}`, x.on ? `<span class="tag team">고용 중</span><button class="mini sub" data-staff="${x.id}">해고</button>` : `<button class="mini" data-staff="${x.id}" ${S.money < x.fee / 12 ? 'disabled' : ''}>고용</button>`)).join('') : '<div class="empty">프로 구단 소속일 때 고용할 수 있어요.</div>'}</div>
       <div class="card"><div class="card-t"><h3>개인 시설</h3><small>한 번 지으면 평생</small></div>
         ${I.fac.map((x) => row(IC.house, x.name, x.desc, Game.won(x.price), x.own ? '<span class="tag team">보유</span>' : `<button class="mini" data-fac="${x.id}" ${S.money < x.price ? 'disabled' : ''}>짓기</button>`, x.id)).join('')}</div>
-      <div class="card"><div class="card-t"><h3>기부 · 효도</h3><small>올해 기부 ${Game.won(I.donYear)}</small></div>
+      `: ''}${section==='donate'?`<div class="card"><div class="card-t"><h3>기부 · 효도</h3><small>올해 기부 ${Game.won(I.donYear)}</small></div>
         ${I.give.map((x) => row(IC.heart || IC.star, x.name, x.desc, Game.won(x.cost), x.done ? `<span class="tag">${x.once ? '완료' : '올해 완료'}</span>` : `<button class="mini" data-give="${x.id}" ${S.money < x.cost ? 'disabled' : ''}>${x.donate ? '기부' : '하기'}</button>`, ['watch', 'parents'].includes(x.id) ? x.id : null)).join('')}
-        <p class="hint" style="margin-top:8px">한 해에 5억원 이상 기부하면 시즌이 끝난 뒤 ${S.phase === 'MLB' ? '로베르토 클레멘테상' : '사랑의 골든글러브'}을 받아요.</p></div>`;
+        <p class="hint" style="margin-top:8px">한 해에 5억원 이상 기부하면 시즌이 끝난 뒤 ${S.phase === 'MLB' ? '로베르토 클레멘테상' : '사랑의 골든글러브'}을 받아요.</p></div>`:''}`;
   }
 
   // ---------- 기록 ----------
-  function careerGraph(){const rows=G().career.filter(c=>['KBO','MLB'].includes(c.lg));if(!rows.length)return '<div class="card"><h3>성적 추이</h3><p class="hint">프로 시즌 종료 후 표시됩니다.</p></div>';const metrics=[['war','WAR',c=>c.war],...(Game.isBatter()?[['avg','타율',c=>c.st.AB?c.st.H/c.st.AB:null],['hr','홈런',c=>c.st.HR]]:[]),...(Game.isPitcher()?[['era','ERA',c=>c.st.OUTS?c.st.ER*27/c.st.OUTS:null]]:[]),['ovr','OVR',c=>c.ovr]];return `<div class="card career-graph"><div class="card-t"><h3>성적 추이</h3><small>완료된 프로 시즌</small></div>${metrics.map(([k,label,fn])=>{const pts=rows.map(c=>({y:c.year,v:fn(c)})).filter(c=>Number.isFinite(c.v));if(!pts.length)return `<details><summary>${label}</summary><p class="hint">기록 없음 · OVR은 업데이트 이후 시즌부터 수집</p></details>`;const lo=Math.min(0,...pts.map(c=>c.v)),hi=Math.max(lo+0.01,...pts.map(c=>c.v)),x=i=>35+i*260/Math.max(1,pts.length-1),y=v=>100-(v-lo)/(hi-lo)*75;return `<details ${k==='war'?'open':''}><summary>${label} · 최근 ${pts.at(-1).v.toFixed(k==='avg'?3:k==='era'||k==='war'?1:0)}</summary><svg viewBox="0 0 320 125" role="img" aria-label="${label} 시즌별 추이"><path d="M35 25V100H300" fill="none" stroke="currentColor" opacity=".25"/><polyline points="${pts.map((c,i)=>x(i)+','+y(c.v)).join(' ')}" fill="none" stroke="var(--accent,#3577bd)" stroke-width="2"/>${pts.map((c,i)=>`<circle cx="${x(i)}" cy="${y(c.v)}" r="3" fill="currentColor"><title>${c.y}: ${c.v.toFixed(3)}</title></circle>`).join('')}<text x="35" y="119" font-size="10" fill="currentColor">${pts[0].y}</text><text x="300" y="119" text-anchor="end" font-size="10" fill="currentColor">${pts.at(-1).y}</text></svg><div class="tbl-wrap"><table><tr><th>시즌</th><th>${label}</th></tr>${pts.map(c=>`<tr><td>${c.y}</td><td>${c.v.toFixed(k==='avg'?3:k==='era'||k==='war'?1:0)}</td></tr>`).join('')}</table></div></details>`;}).join('')}</div>`;}
+  function careerGraph(){const rows=G().career.filter(c=>['KBO','MLB'].includes(c.lg));if(!rows.length)return '<div class="card"><h3>성적 추이</h3><p class="hint">프로 시즌 종료 후 표시됩니다.</p></div>';const metrics=[['war','WAR',c=>c.war],...((Game.isBatter()||rows.some(c=>c.st.PA>0))?[['avg','타율',c=>c.st.AB?c.st.H/c.st.AB:null],['hr','홈런',c=>c.st.PA?c.st.HR:null]]:[]),...((Game.isPitcher()||rows.some(c=>c.st.PG>0))?[['era','ERA',c=>c.st.OUTS?c.st.ER*27/c.st.OUTS:null]]:[]),['ovr','OVR',c=>c.ovr]];return `<div class="card career-graph"><div class="card-t"><h3>성적 추이</h3><small>완료된 프로 시즌</small></div>${metrics.map(([k,label,fn])=>{const pts=rows.map(c=>({y:c.year,v:fn(c)})).filter(c=>Number.isFinite(c.v));if(!pts.length)return `<details><summary>${label}</summary><p class="hint">기록 없음 · OVR은 업데이트 이후 시즌부터 수집</p></details>`;const lo=Math.min(0,...pts.map(c=>c.v)),hi=Math.max(lo+0.01,...pts.map(c=>c.v)),x=i=>35+i*260/Math.max(1,pts.length-1),y=v=>100-(v-lo)/(hi-lo)*75;return `<details ${k==='war'?'open':''}><summary>${label} · 최근 ${pts.at(-1).v.toFixed(k==='avg'?3:k==='era'||k==='war'?1:0)}</summary><svg viewBox="0 0 320 125" role="img" aria-label="${label} 시즌별 추이"><path d="M35 25V100H300" fill="none" stroke="currentColor" opacity=".25"/><polyline points="${pts.map((c,i)=>x(i)+','+y(c.v)).join(' ')}" fill="none" stroke="var(--accent,#3577bd)" stroke-width="2"/>${pts.map((c,i)=>`<circle cx="${x(i)}" cy="${y(c.v)}" r="3" fill="currentColor"><title>${c.y}: ${c.v.toFixed(3)}</title></circle>`).join('')}<text x="35" y="119" font-size="10" fill="currentColor">${pts[0].y}</text><text x="300" y="119" text-anchor="end" font-size="10" fill="currentColor">${pts.at(-1).y}</text></svg><div class="tbl-wrap"><table><tr><th>시즌</th><th>${label}</th></tr>${pts.map(c=>`<tr><td>${c.y}</td><td>${c.v.toFixed(k==='avg'?3:k==='era'||k==='war'?1:0)}</td></tr>`).join('')}</table></div></details>`;}).join('')}</div>`;}
   function storyCard(){const rows=Game.storyInfo();return `<div class="card story-card"><div class="card-t"><h3>나의 선택과 인연</h3><small>${rows.filter(a=>a.status==='complete').length} / ${rows.length} 완료</small></div><p class="hint">과거의 선택은 몇 년 뒤 새로운 이야기로 이어질 수 있어요. 후속 사건의 시점과 내용은 공개하지 않습니다.</p>${rows.length?rows.slice().reverse().map(a=>`<details class="story-thread"><summary><span><b>${esc(a.title)}</b><small>${a.originYear}년 시작</small></span><span class="story-status">${a.status==='complete'?'완결':a.status==='closed'?'마무리':G().phase==='RETIRED'?'미완결':a.status==='queued'?'선택 대기':'이어지는 인연'}</span></summary><div class="story-history"><p><small>${a.originYear}년 · 첫 선택</small>${esc(a.origin)}</p>${a.history.map(v=>`<p><small>${v.year}년 · 후속 선택</small>${esc(v.label)}</p>`).join('')}${a.legacy?`<p class="story-legacy">${esc(a.legacy)}</p>`:''}</div></details>`).join(''):'<div class="empty">아직 이어지는 인연이 없어요. 선수 생활의 선택을 통해 기록이 시작됩니다.</div>'}</div>`;}
   function record() {
     const S = G();
@@ -631,13 +704,13 @@ const UI = (() => {
     const tot = Game.careerTotals();
     let table = '';
     if (rows.length) {
-      if (Game.isBatter()) table += `<div class="tbl-wrap"><table><tr><th>시즌</th><th>G</th><th>타율</th><th>HR</th><th>타점</th><th>OPS</th><th>WAR</th></tr>${rows.map((c) => `<tr><td>${c.year} ${esc(c.team.split(' ')[0])}<small>${c.level}</small></td><td>${c.st.G}</td><td>${Game.fmtAvg(c.st.H, c.st.AB)}</td><td>${c.st.HR}</td><td>${c.st.RBI}</td><td>${Game.fmtOps(c.st)}</td><td>${c.war ?? '-'}</td></tr>`).join('')}</table></div>`;
-      if (Game.isPitcher()) table += `<div class="tbl-wrap" style="margin-top:10px"><table><tr><th>시즌</th><th>G</th><th>승</th><th>패</th><th>세</th><th>이닝</th><th>ERA</th><th>K</th></tr>${rows.map((c) => `<tr><td>${c.year} ${esc(c.team.split(' ')[0])}<small>${c.level}</small></td><td>${c.st.PG}</td><td>${c.st.W}</td><td>${c.st.L}</td><td>${c.st.SV}</td><td>${Game.fmtIp(c.st.OUTS)}</td><td>${Game.fmtEra(c.st)}</td><td>${c.st.PSO}</td></tr>`).join('')}</table></div>`;
+      if (Game.isBatter()||rows.some(c=>c.st.PA>0)) table += `<div class="tbl-wrap"><table><tr><th>시즌</th><th>G</th><th>타율</th><th>HR</th><th>타점</th><th>OPS</th><th>WAR</th></tr>${rows.map((c) => `<tr><td>${c.year} ${esc(c.team.split(' ')[0])}<small>${c.level}</small></td><td>${c.st.G}</td><td>${Game.fmtAvg(c.st.H, c.st.AB)}</td><td>${c.st.HR}</td><td>${c.st.RBI}</td><td>${Game.fmtOps(c.st)}</td><td>${c.war ?? '-'}</td></tr>`).join('')}</table></div>`;
+      if (Game.isPitcher()||rows.some(c=>c.st.PG>0)) table += `<div class="tbl-wrap" style="margin-top:10px"><table><tr><th>시즌</th><th>G</th><th>승</th><th>패</th><th>세</th><th>이닝</th><th>ERA</th><th>K</th></tr>${rows.map((c) => `<tr><td>${c.year} ${esc(c.team.split(' ')[0])}<small>${c.level}</small></td><td>${c.st.PG}</td><td>${c.st.W}</td><td>${c.st.L}</td><td>${c.st.SV}</td><td>${Game.fmtIp(c.st.OUTS)}</td><td>${Game.fmtEra(c.st)}</td><td>${c.st.PSO}</td></tr>`).join('')}</table></div>`;
     }
     const c = S.phase === 'KBO' || S.phase === 'MLB' ? Game.seasonCfg() : null;
     const wk = (w) => `${Math.floor(w / 4) + 1}월 ${(w % 4) + 1}주`;
     return `${header('기록')}
-      ${careerGraph()}${storyCard()}${albumCard()}${Game.npcLeaders().length?`<div class="card"><div class="card-t"><h3>가상 리그 홈런 리더</h3><small>NPC 표본</small></div>${Game.npcLeaders().map(n=>`<div class="kv"><span>${esc(n.name)} · ${esc(Game.teamInfo(n.team).name)}</span><b>${n.st.HR}홈런</b></div>`).join('')}</div>`:''}<div class="card"><h3>역대 은퇴 선수</h3>${Game.archives().map(a=>`<details><summary>${esc(a.name)} · ${a.year}년 은퇴 · WAR ${a.tot.war}</summary><div class="career-album">${(a.album||[]).map(x=>`<div>${momentImage(x.kind)}<b>${esc(x.text)}</b><small>${esc(x.date)}</small></div>`).join('')}</div></details>`).join('')||'<p class="muted">아직 기록이 없습니다.</p>'}</div>
+      ${careerGraph()}${Game.positionInfo().history.length?`<div class="card"><div class="card-t"><h3>포지션 전향 이력</h3></div>${Game.positionInfo().history.map(h=>`<div class="kv"><span>${h.year}년 · ${Game.positionName(h.from)} → ${Game.positionName(h.to)}</span><b>${h.choice==='accept'?'수락':'거절'}</b></div>`).join('')}</div>`:''}${storyCard()}${albumCard()}${Game.npcLeaders().length?`<div class="card"><div class="card-t"><h3>가상 리그 홈런 리더</h3><small>NPC 표본</small></div>${Game.npcLeaders().map(n=>`<div class="kv"><span>${esc(n.name)} · ${esc(Game.teamInfo(n.team).name)}</span><b>${n.st.HR}홈런</b></div>`).join('')}</div>`:''}<div class="card"><h3>역대 은퇴 선수</h3>${Game.archives().map(a=>`<details><summary>${esc(a.name)} · ${a.year}년 은퇴 · WAR ${a.tot.war}</summary><div class="career-album">${(a.album||[]).map(x=>`<div>${momentImage(x.kind)}<b>${esc(x.text)}</b><small>${esc(x.date)}</small></div>`).join('')}</div></details>`).join('')||'<p class="muted">아직 기록이 없습니다.</p>'}</div>
       ${tot.seasons ? `<div class="card"><div class="card-t"><h3>프로 통산</h3><small>${tot.seasons}시즌</small></div><p class="muted small">신규 기록은 1군·MLB 기준 · 이전 기록은 그대로 유지</p><p class="pre" style="margin:0">${Game.seasonSummary(tot)}</p><div class="kv" style="margin-top:6px"><span>통산 WAR</span><b>${tot.war}</b></div></div>` : ''}
       ${(S.news || []).length ? `<div class="card"><div class="card-t"><h3>뉴스</h3><small>최근 ${Math.min(10, S.news.length)}건</small></div>${newsList(S.news.slice(0, 10))}</div>` : ''}
       <div class="card"><div class="card-t"><h3>시즌별 기록</h3></div><p class="muted small">경기 기록은 시즌 전체, 신규 WAR는 1군·MLB 정규시즌 기준입니다. 이전 시즌 WAR는 저장된 값을 유지합니다.</p>${table || '<div class="empty">시즌이 끝나면 기록이 쌓여요.</div>'}</div>
@@ -655,7 +728,7 @@ const UI = (() => {
     const t = (sel) => e.target.closest(sel);
     if (busy) return;
     let b;
-    if ((b = t('[data-tab]'))) { view.tab = b.dataset.tab; render(); window.scrollTo(0, 0); return; }
+    if ((b = t('[data-tab]'))) { if(b.dataset.tab==='phone')return openPhone();view.tab = b.dataset.tab; render(); window.scrollTo(0, 0); return; }
     if ((b = t('[data-season-section]'))) {seasonSection=b.dataset.seasonSection;render();window.scrollTo(0,0);return;}
     if ((b = t('[data-npc-team]'))) return npcRosterSheet(b.dataset.npcTeam);
     if ((b = t('[data-rq]'))) { if (!b.disabled) requestSheet(b.dataset.rq); return; }
@@ -667,19 +740,27 @@ const UI = (() => {
     if ((b = t('[data-sprayf]'))) { view.sprayF = b.dataset.sprayf; return render(); }
     if ((b = t('[data-pitchf]'))) { view.pitchF = b.dataset.pitchf; return render(); }
     if ((b = t('[data-pmode]'))) { view.pitchMode = b.dataset.pmode; return render(); }
-    if ((b=t('[data-sns-open]'))) {view.tab='life';view.life='sns';snsLimit=10;render();window.scrollTo(0,0);return;}
+    if ((b=t('[data-phone-close]'))) return closePhone();
+    if ((b=t('[data-phone-back]'))) {if(view.phoneApp==='chat'&&view.phonePerson)return openPhone('chat');return openPhone();}
+    if ((b=t('[data-phone-open]'))) return openPhone(b.dataset.phoneOpen);
+    if ((b=t('[data-phone-chat]'))) {if(!['family','club'].includes(b.dataset.phoneChat))Game.phoneRead('chat',b.dataset.phoneChat);return openPhone('chat',b.dataset.phoneChat);}
+    if ((b=t('[data-phone-call]'))) {if(!b.disabled)return phoneCall(b.dataset.phoneCall);return;}
+    if ((b=t('[data-phone-date]'))) {if(b.disabled)return;if(G().pending.length)return processPending();const h=HEROINES.find(x=>x.id===b.dataset.phoneDate);if(h&&G().rel[h.id]&&!Game.dateBlocked(h.id))return datePicker(h);return;}
+    if ((b=t('[data-phone-plan]'))) return phonePlanSheet(b.dataset.phonePlan);
+    if ((b=t('[data-phone-plan-delete]'))) {const r=Game.phoneSchedule(Number(b.dataset.phonePlanDelete),'');if(!r.ok)return toast(r.error);render();return;}
+    if ((b=t('[data-phone-invest]'))) {if(!b.disabled){const [k,a]=b.dataset.phoneInvest.split(':');return phoneInvestSheet(k,a);}return;}
+    if ((b=t('[data-sns-open]'))) return openPhone('sns');
+    if ((b=t('[data-sns-read]'))) {Game.phoneRead('sns');render();return;}
     if ((b=t('[data-sns-compose]'))) {if(!b.disabled)snsCompose();return;}
     if ((b=t('[data-sns-reply]'))) {if(!b.disabled)snsReply(Number(b.dataset.snsReply));return;}
     if ((b=t('[data-sns-more]'))) {snsLimit+=10;render();return;}
-    if ((b = t('[data-life]'))) { view.life = b.dataset.life; return render(); }
-    if ((b = t('[data-own]'))) { view.tab = 'life'; view.life = 'asset'; view.asset = 'house'; render(); window.scrollTo(0, 0); return; }
-    if ((b = t('[data-asset]'))) { view.asset = b.dataset.asset; return render(); }
-    if ((b = t('[data-staff]'))) { const m = Game.toggleStaff(b.dataset.staff); if (m) toast(m); return render(); }
-    if ((b = t('[data-fac]'))) { const id = b.dataset.fac; const x = FACILITIES.find((q) => q.id === id); return sheet({ title: `${x.name} 짓기`, body: `${assetPhoto(x.id, x.name)}<p>${Game.won(x.price)}을 들여 지을까요?</p><p class="hint">${x.desc}</p>`, row: true, buttons: [{ label: '취소', cls: 'sub' }, { label: '짓기', onClick: () => { const m = Game.buyFacility(id); if (m) toast(m); render(); } }] }); }
-    if ((b = t('[data-give]'))) { const id = b.dataset.give; const x = GIVING.find((q) => q.id === id); return sheet({ title: x.name, body: `<p>${Game.won(x.cost)}을 쓸까요?</p><p class="hint">${x.desc}</p>`, row: true, buttons: [{ label: '취소', cls: 'sub' }, { label: x.donate ? '기부하기' : '하기', onClick: () => { const m = Game.doGive(id); if (m) sheet({ title: '고마워요', body: `<p class="pre">${esc(m)}</p>`, buttons: [{ label: '확인', onClick: render }] }); } }] }); }
+    if ((b=t('[data-own]'))) return openPhone('house');
+    if ((b = t('[data-staff]'))) { if(b.disabled)return;if(G().pending.length)return processPending(); const m = Game.toggleStaff(b.dataset.staff); if (m) toast(m); return render(); }
+    if ((b = t('[data-fac]'))) { if(b.disabled)return;if(G().pending.length)return processPending();const id = b.dataset.fac; const x = FACILITIES.find((q) => q.id === id); return sheet({ title: `${x.name} 짓기`, body: `${assetPhoto(x.id, x.name)}<p>${Game.won(x.price)}을 들여 지을까요?</p><p class="hint">${x.desc}</p>`, row: true, buttons: [{ label: '취소', cls: 'sub' }, { label: '짓기', onClick: () => { const m = Game.buyFacility(id); if (m) toast(m); render(); } }] }); }
+    if ((b = t('[data-give]'))) { if(b.disabled)return;if(G().pending.length)return processPending();const id = b.dataset.give; const x = GIVING.find((q) => q.id === id); return sheet({ title: x.name, body: `<p>${Game.won(x.cost)}을 쓸까요?</p><p class="hint">${x.desc}</p>`, row: true, buttons: [{ label: '취소', cls: 'sub' }, { label: x.donate ? '기부하기' : '하기', onClick: () => { const m = Game.doGive(id); if (m) sheet({ title: '고마워요', body: `<p class="pre">${esc(m)}</p>`, buttons: [{ label: '확인', onClick: render }] }); } }] }); }
     if ((b = t('[data-hero]'))) return heroDetail(b.dataset.hero);
-    if ((b = t('[data-buy]')) && !b.disabled) return buy(b.dataset.buy);
-    if ((b = t('[data-sell]'))) return sell(b.dataset.sell);
+    if ((b = t('[data-buy]')) && !b.disabled) {if(G().pending.length)return processPending();return buy(b.dataset.buy);}
+    if ((b = t('[data-sell]'))) {if(G().pending.length)return processPending();return sell(b.dataset.sell);}
   }
 
   // ---------- 주간 진행 ----------
@@ -690,7 +771,7 @@ const UI = (() => {
     if (id === 'train' || id === 'lesson') return trainPicker(id);
     if (id === 'campPlan') return campPlanSheet();
     if (id === 'campAll') return startAuto(Game.campInfo().weeks);
-    if (id === 'date') { view.tab = 'life'; view.life = 'love'; render(); toast('데이트할 사람을 골라주세요'); return; }
+    if (id === 'date') return openPhone('date');
     runWeek(id);
   }
   // ---------- 캠프 계획 ----------
@@ -933,6 +1014,10 @@ const UI = (() => {
     const d = ev.data;
     const heroBlock = (h, lines, extra) => `<div class="hd-ph">${h.name.slice(-2)}${photo(h.id)}</div>${lines.map((l, i) => `<div class="bubble">${i === 0 ? `<div class="who">${h.name} · ${h.age}세 ${h.job}</div>` : ''}${esc(l)}</div>`).join('')}${extra ? `<p style="color:var(--bad);font-weight:600">${extra}</p>` : ''}`;
     switch (ev.type) {
+      case 'positionOffer': {
+        const name=Game.positionName, pitch=d.to==='P';
+        sheet({title:'감독의 포지션 전향 제안',body:`<p class="small muted">${esc(Game.dateStr())} · ${esc(Game.affiliation())}</p><div class="story-context"><small>기존 포지션 → 추천 포지션</small><h3>${esc(name(d.from))} → ${esc(name(d.to))}</h3><p>${pitch?'수비와 송구가 돋보이고, 투수로 발전할 가능성이 보인다.':'타격에 강점이 있어 수비 부담이 상대적으로 낮은 포지션을 제안한다.'}</p></div><div class="kv"><span>타격 적성 / 수비 적성</span><b>${d.bat} / ${d.defense}</b></div><div class="kv"><span>송구력</span><b>${d.arm}</b></div>${pitch?`<div class="kv"><span>현재 투수 OVR / 잠재력 추정</span><b>${d.pitch} / ${d.potential}</b></div>`:`<div class="kv"><span>새 포지션 예상 OVR</span><b>${d.projected}</b></div>`}<p class="hint">수락 시 실제 경기·훈련이 새 역할로 변경됩니다. 신뢰도 -5, 폼 및 최근 평가 초기화. 기존 성적과 계약은 보존되며 거절에 대한 불이익은 없습니다.</p>`,buttons:[{label:name(d.to)+' 전향 수락',onClick:()=>done('accept')},{label:'기존 포지션 유지',cls:'sub',onClick:()=>done('reject')}]});break;
+      }
       case 'story': {const a=Game.storyEvent(d);if(!a){done();break;}sheet({title:a.title,body:`<div class="story-context"><small>${a.year}년의 선택${a.elapsed?' · '+a.elapsed+'년 전':''}</small><p>${esc(a.origin)}</p></div><p class="pre">${esc(a.text)}</p><p class="hint">이번 선택도 이후의 인연과 커리어에 남습니다.</p>`,buttons:a.options.map((label,i)=>({label:esc(label),cls:'sub opt',onClick:()=>done(i)}))});break;}
       case 'sponsorOffer': {
         sheet({title:'광고 모델 제안',body:`<div class="brand-deal"><small>${esc(d.tier)} 광고 · ${d.end-d.start+1}년</small><h2>${esc(d.name)}</h2><strong>연 ${Game.won(d.amount)}</strong></div><div class="kv"><span>계약 기간</span><b>${d.start}~${d.end}년</b></div><div class="kv"><span>촬영 횟수</span><b>매년 1회</b></div><p class="hint">계약 체결 즉시 지급되지 않습니다. 매년 광고 촬영 행동을 선택하면 수입이 발생합니다. 시즌 중에는 감독 신뢰도와 인기가 감소할 수 있습니다.</p>`,buttons:[{label:'광고 계약 수락',onClick:()=>done('accept')},{label:'야구에 집중하기',cls:'sub opt',onClick:()=>done('decline')}]});break;
@@ -953,9 +1038,9 @@ const UI = (() => {
       case 'herCall': {
         const h = HEROINES.find((x) => x.id === d.hid);
         const casual = Game.relStage(G().rel[h.id].aff, h.id) >= 4;
-        const open1 = HER_CALL[casual ? 'c' : 'p'][Math.floor(Math.random() * 3)];
+        const open1 = Game.talkGreeting(h.id);
         sheet({ title: '', body: `<div class="call-in"><div class="call-av">${photo(h.id)}</div><b>${h.name}</b><small>${G().obsess && G().obsess[h.id] ? '부재중 전화 3통 · 지금 또 전화 중' : '먼저 전화가 왔어요'}</small></div>`, row: true,
-          buttons: [{ label: '나중에', cls: 'sub', onClick: () => done('skip') }, { label: '받기', onClick: () => chat(h, Game.talkTopics(h.id, 3), '걸려 온 전화', (gain, fx) => { const g = Game.talkFinish(h.id, gain, 'call', fx); return `통화 끝 · 호감 ${g >= 0 ? '+' : ''}${g}`; }, () => done(), [open1]) }] });
+          buttons: [{ label: '나중에', cls: 'sub', onClick: () => done('skip') }, { label: '받기', onClick: () => {Game.contact(h.id);chat(h, Game.talkTopics(h.id, 3), '걸려 온 전화', (gain, fx) => { const g = Game.talkFinish(h.id, gain, 'call', fx); return `통화 끝 · 호감 ${g >= 0 ? '+' : ''}${g}`; }, () => done(), [open1]);} }] });
         break;
       }
       case 'obsess': {
@@ -1094,11 +1179,8 @@ const UI = (() => {
       onRender: (b, close) => {
         b.onclick = (e) => {
           const x = e.target.closest('[data-h]'); if (!x || x.disabled) return;
-          const a = x.dataset.h; close();
-          if (a === 'call') {
-            Game.contact(id);
-            chat(h, Game.talkTopics(id, 3), '연락', (gain, fx) => { const g = Game.talkFinish(id, gain, 'call', fx); const ex = fx ? Object.entries(fx).map(([k, v]) => `${{ mental: '멘탈', fat: '피로', fame: '인기' }[k] || k} ${v > 0 ? '+' : ''}${v}`).join(' · ') : ''; return `대화 끝 · 호감 ${g >= 0 ? '+' : ''}${g}${ex ? ' · ' + ex : ''}`; }, () => heroDetail(id));
-          }
+          const a = x.dataset.h; close(); if(G().pending.length)return processPending();
+          if (a === 'call') return phoneCall(id);
           else if (a === 'date') datePicker(h);
           else if (a === 'gift') giftPicker(h);
           else if (a === 'confess') { const ok = Game.confess(id); const sec = ok && Game.relStage(G().rel[id].aff, id) === 7; talk(h, ok ? (sec ? ['…너 만나는 사람 있는 거 알아.', '그래도 좋아. 우리 둘만 아는 걸로 하자.'] : ['사실 나도 같은 마음이었어요.', '오늘부터 1일이에요.']) : ['미안해요, 아직은 잘 모르겠어요.', '조금만 더 시간을 줄래요?'], ok ? (sec ? '비밀 연인이 됐어요. 들키지 않게 조심하세요.' : '연인이 됐어요!') : '호감 -10', render); }
@@ -1109,37 +1191,39 @@ const UI = (() => {
     });
   }
   // 대화 티키타카: 그녀 말 → 내 선택 → 그녀 반응, 여러 번
+  // Keep one dialogue mounted; update only messages and responses.
   function chat(h, topics, where, finish, then, pre) {
-    const log = (pre || []).map((t) => `<div class="cb her">${esc(t)}</div>`);
-    let i = 0, gain = 0;
-    const fx = {};
-    const night = /특급|호텔|해외/.test(where);
-    const dating = !night && !/연락|전화/.test(where);
-    const head = `<div class="chat-h"><div class="chat-av">${photo(h.id, night ? true : dating ? 'date' : false)}</div><div><b>${h.name}</b><small>${where}</small></div></div>`;
-    const her = (t) => `<div class="cb her">${esc(t)}</div>`;
-    const me = (t) => `<div class="cb me">${esc(t)}</div>`;
-    const draw = (extra) => `${head}${night || dating ? `<div class="chat-big">${photo(h.id, night ? true : 'date')}</div>` : ''}<div class="chat-log ${night || dating ? 'short' : ''}">${log.join('')}${extra || ''}</div>`;
-    const scroll = (b) => { const l = $('.chat-log', b); if (l) l.scrollTop = l.scrollHeight; };
-    const step = () => {
-      const t = topics[i];
-      if (t.type) log.push(`<div class="cb-type">${esc(t.type)}</div>`);
-      log.push(her(t.q));
-      sheet({
-        title: '', body: draw(), onRender: scroll,
-        buttons: shuffle(t.a.slice()).map((o) => ({ label: esc(o[0]), cls: 'sub opt', onClick: () => {
-          log.push(me(o[0])); log.push(her(o[1])); gain += o[2];
-          if (o[3]) Object.entries(o[3]).forEach(([k, v]) => (fx[k] = (fx[k] || 0) + v));
-          i++;
-          if (i < topics.length) step(); else end();
-        } })),
-      });
-    };
-    const end = () => {
-      const msg = finish(gain, Object.keys(fx).length ? fx : null);
-      sheet({ title: '', body: draw(`<div class="chat-end">${esc(msg)}</div>`), onRender: scroll, buttons: [{ label: '확인', onClick: then }] });
-    };
     if (!topics.length) return then();
-    step();
+    const records=(pre||[]).map(text=>({side:'her',text})),log=records.map(m=>conversationBubble(m.side,m.text,h));
+    const fx={};let i=0,gain=0,ended=false,answering=false;
+    const dating=!/연락|전화/.test(where),stage=Game.STAGE_NAME[Game.relStage(G().rel[h.id].aff,h.id)];
+    const head='<header class="dialogue-head"><div class="chat-av">'+photo(h.id,dating?'date':false)+'</div><div class="dialogue-person"><b>'+esc(h.name)+'</b><small>'+esc(where==='연락'?'가가오톡':where)+' · '+esc(stage)+'</small></div><span class="dialogue-progress"></span></header>';
+    sheet({title:'',className:'conversation-sheet',body:head+'<div class="dialogue-log" role="log" aria-label="대화 내역" aria-live="polite"></div><section class="dialogue-replies" aria-label="답변 선택"></section>',buttons:[],onRender:(b,close)=>{
+      const messages=$('.dialogue-log',b),replies=$('.dialogue-replies',b),progress=$('.dialogue-progress',b);
+      const paint=()=>{messages.innerHTML=log.join('');messages.scrollTop=messages.scrollHeight;progress.textContent=ended?'완료':(i+1)+' / '+topics.length;};
+      const next=()=>{
+        const t=topics[i];Game.talkMark(h.id,t);
+        if(t.type)log.push('<div class="dialogue-topic">'+esc(t.type)+'</div>');
+        log.push(conversationBubble('her',t.q,h));records.push({side:'her',text:t.q});
+        replies.innerHTML='<div class="dialogue-reply-label">어떻게 답장할까요?</div>'+shuffle(t.a.map((o,index)=>({o,index}))).map(({o,index})=>'<button class="dialogue-choice" data-answer="'+index+'">'+esc(o[0])+'</button>').join('');
+        paint();answering=false;
+      };
+      const end=()=>{ended=true;const msg=finish(gain,Object.keys(fx).length?fx:null);const r=Game.phoneLog(h.id,records);if(!r.ok)toast(r.error);log.push('<div class="dialogue-result">'+esc(msg)+'</div>');replies.innerHTML='<button class="btn full dialogue-done" data-dialogue-done>대화 마치기</button>';paint();};
+      b.onclick=e=>{
+        const done=e.target.closest('[data-dialogue-done]');if(done&&ended){close();then();return;}
+        const el=e.target.closest('[data-answer]');if(!el||ended||answering)return;
+        const t=topics[i],index=Number(el.dataset.answer),o=t.a[index];if(!o)return;answering=true;
+        log.push(conversationBubble('me',o[0],h),conversationBubble('her',o[1],h));records.push({side:'me',text:o[0]},{side:'her',text:o[1]});gain+=o[2];if(o[3])Object.entries(o[3]).forEach(([k,v])=>fx[k]=(fx[k]||0)+v);
+        const f=Game.talkFollow(t,index);if(f&&i+1<topics.length)topics[i+1]=f;
+        if(++i<topics.length)next();else end();
+      };
+      next();
+    }});
+  }
+  function conversationBubble(side,text,h){return '<div class="dialogue-row '+side+'">'+(side==='her'?'<div class="dialogue-avatar">'+photo(h.id)+'</div>':'')+'<div class="dialogue-message">'+(side==='her'?'<small>'+esc(h.name)+'</small>':'')+'<div class="dialogue-bubble '+side+'">'+esc(text)+'</div></div></div>';}
+  function phoneChatHistory(rows,invite,h){
+    let last=null;const current=G().stats.weeks;
+    return rows.map(m=>{const day=m.week!==last?'<div class="smart-chat-date">'+esc(m.date||(m.week===current?'이번 주':(current-m.week)+'주 전'))+'</div>':'';last=m.week;return day+conversationBubble(m.side,m.text,h);}).join('')+(invite?(last!==current?'<div class="smart-chat-date">이번 주</div>':'')+conversationBubble('her',invite.text,h):'');
   }
   function shuffle(a) { for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; }
   function endSheet(h) {
@@ -1162,7 +1246,7 @@ const UI = (() => {
     sheet({ title: h.name, body: `<div class="hd-ph" style="aspect-ratio:1/1;max-height:30vh">${h.name.slice(-2)}${photo(h.id)}</div>${lines.map((l) => `<div class="bubble">${esc(l)}</div>`).join('')}${extra ? `<p style="color:var(--bad);font-weight:600">${extra}</p>` : ''}`, buttons: [{ label: '확인', onClick: then }] });
   }
   function datePicker(h) {
-    const S = G();
+    const S = G(); if(S.pending.length)return processPending();if(Game.dateBlocked(h.id)||!S.rel[h.id]||S.rel[h.id].ended)return toast('지금은 데이트할 수 없어요.');
     const off = Game.isOffseason();
     sheet({
       title: `${h.name}와 어디 갈까요?`, dismiss: true,
@@ -1414,7 +1498,7 @@ const UI = (() => {
         <svg class="intro-field" viewBox="0 0 200 200" fill="none" aria-hidden="true"><path d="M100 14 186 100 100 186 14 100Z M100 44 156 100 100 156 44 100Z M100 186 100 100 M14 100 100 100 186 100" stroke="currentColor" stroke-width="1"/><circle cx="100" cy="100" r="15" stroke="currentColor"/><path d="M100 8 106 14 100 20 94 14Z M180 100 186 94 192 100 186 106Z M100 180 106 186 100 192 94 186Z M8 100 14 94 20 100 14 106Z" fill="currentColor"/></svg>
       </div>
       <div class="menu">${has ? '<button class="btn full" id="go-cont"><span>이어하기</span><span aria-hidden="true">→</span></button>' : ''}<button class="btn full ${has ? 'sub' : ''}" id="go-new"><span>새로 시작하기</span><span aria-hidden="true">→</span></button><div class="intro-tools"><button class="btn full sub" id="go-restore">저장 데이터 불러오기</button><button class="btn full sub" id="go-roster">실제 선수 명단 등록</button></div></div>
-      <footer class="intro-footer"><span>BASEBALL / CAREER MODE</span><span>V3.6.0</span></footer></main>`;
+      <footer class="intro-footer"><span>BASEBALL / CAREER MODE</span><span>V4.0.2</span></footer></main>`;
     $('#go-roster').onclick=rosterSheet;
     $('#go-restore').onclick=restoreSheet;
     if(has)$('#go-cont').onclick=slotsSheet;
@@ -1476,11 +1560,11 @@ const UI = (() => {
   }
 
   // ---------- 엔딩 ----------
-  function endingRecap(e){const m=e.metrics, moments=Game.careerLife().album.slice().reverse(), kinds=['school','draft','debut','national','trophy','comeback','contract','family','retire'];const highlights=kinds.map(k=>moments.find(x=>x.kind===k)).filter(Boolean).sort((a,b)=>moments.indexOf(a)-moments.indexOf(b));return `<section class="card ending-hero"><div class="ending-cover">${momentImage(e.image)}<div class="ending-label">CAREER COMPLETE · ${esc(Game.DIFFICULTIES[m.difficulty].name)}</div></div><div class="ending-copy"><small>대표 엔딩 · ${e.age}세 / ${e.year}년</small><h2>${esc(e.title)}</h2><p>${esc(e.description)}</p></div><div class="ending-kpis"><div><small>통산 WAR</small><b>${m.war.toFixed(1)}</b></div><div><small>최상위 리그</small><b>${m.seasons}시즌</b></div><div><small>프로 우승</small><b>${m.titles}회</b></div></div></section><section class="card ending-achievements"><div class="card-t"><h3>나의 커리어 업적</h3><small>${e.badges.length}개</small></div><div class="ending-badges">${e.badges.map(b=>`<span>${esc(b)}</span>`).join('')||'<p class="hint">아직 달성한 특별 업적이 없습니다.</p>'}</div><p class="hint">대표 엔딩은 하나지만 충족한 업적은 모두 표시됩니다.</p></section><section class="card"><div class="card-t"><h3>그라운드 밖의 나</h3><small>은퇴 시점</small></div><div class="kv"><span>CLUBHOUSE 팔로워</span><b>${m.posts?snsNumber(m.followers):'미활동'}</b></div><div class="kv"><span>팬 호감도</span><b>${m.posts?m.approval+'/100':'미활동'}</b></div><div class="kv"><span>게시물</span><b>${m.posts}개</b></div><div class="kv"><span>완결된 인연</span><b>${m.completed}종</b></div><div class="kv"><span>가장 오래 뛴 구단</span><b>${m.clubYears}시즌</b></div></section><section class="card"><div class="card-t"><h3>시간을 되돌아보며</h3><small>보존된 주요 순간</small></div><div class="ending-timeline">${highlights.map(x=>`<article>${momentImage(x.kind)}<div><small>${esc(x.date)} · ${x.age}세</small><b>${esc(x.text)}</b></div></article>`).join('')||'<p class="hint">보존된 순간이 없습니다.</p>'}</div></section>`;}
+  function endingRecap(e){const m=e.metrics, moments=Game.careerLife().album.slice().reverse(), kinds=['school','draft','debut','national','trophy','comeback','contract','family','retire'];const highlights=kinds.map(k=>moments.find(x=>x.kind===k)).filter(Boolean).sort((a,b)=>moments.indexOf(a)-moments.indexOf(b));return `<section class="card ending-hero"><div class="ending-cover">${momentImage(e.image)}<div class="ending-label">CAREER COMPLETE · ${esc(Game.DIFFICULTIES[m.difficulty].name)}</div></div><div class="ending-copy"><small>대표 엔딩 · ${e.age}세 / ${e.year}년</small><h2>${esc(e.title)}</h2><p>${esc(e.description)}</p></div><div class="ending-kpis"><div><small>통산 WAR</small><b>${m.war.toFixed(1)}</b></div><div><small>최상위 리그</small><b>${m.seasons}시즌</b></div><div><small>프로 우승</small><b>${m.titles}회</b></div></div></section><section class="card ending-achievements"><div class="card-t"><h3>나의 커리어 업적</h3><small>${e.badges.length}개</small></div><div class="ending-badges">${e.badges.map(b=>`<span>${esc(b)}</span>`).join('')||'<p class="hint">아직 달성한 특별 업적이 없습니다.</p>'}</div><p class="hint">대표 엔딩은 하나지만 충족한 업적은 모두 표시됩니다.</p></section><section class="card"><div class="card-t"><h3>그라운드 밖의 나</h3><small>은퇴 시점</small></div><div class="kv"><span>슈퍼스타그램 팔로워</span><b>${m.posts?snsNumber(m.followers):'미활동'}</b></div><div class="kv"><span>팬 호감도</span><b>${m.posts?m.approval+'/100':'미활동'}</b></div><div class="kv"><span>게시물</span><b>${m.posts}개</b></div><div class="kv"><span>완결된 인연</span><b>${m.completed}종</b></div><div class="kv"><span>가장 오래 뛴 구단</span><b>${m.clubYears}시즌</b></div></section><section class="card"><div class="card-t"><h3>시간을 되돌아보며</h3><small>보존된 주요 순간</small></div><div class="ending-timeline">${highlights.map(x=>`<article>${momentImage(x.kind)}<div><small>${esc(x.date)} · ${x.age}세</small><b>${esc(x.text)}</b></div></article>`).join('')||'<p class="hint">보존된 순간이 없습니다.</p>'}</div></section>`;}
   function afterDashboard(){
     const a=Game.afterInfo(), e=Game.endingInfo(), s=$('#screen'); if(!a)return ending();clearSheets();applyTeam();s.className='screen bare';s.onclick=null;
     const names=Game.AFTER_JOBS,acts=Game.AFTER_ACTIONS, money=Game.won, last=a.history.at(-1), club=k=>['coach','manager','ambassador'].includes(k), teamName=k=>k?Game.teamInfo(k).name:'—';
-    s.innerHTML=`<div class="hdr"><div><h1>두 번째 커리어</h1><div class="date">${a.year}년 · ${a.season}분기 · ${a.age}세</div></div><button class="btn sub" id="after-return">선수 기록</button></div><section class="card after-hero"><small>AFTER THE GAME · ${esc(Game.DIFFICULTIES[e.metrics.difficulty].name)}</small><h2>${esc(names[a.job][0])}</h2><p>${esc(e.title)}${a.team?' · '+esc(teamName(a.team)):''}</p><div class="after-money"><small>현재 현금 자산</small><b>${money(a.cash)}</b></div>${a.cash<0?'<p class="hint">현금 부족 · 부채 상태입니다. 소득을 확보하세요.</p>':''}</section><section class="card"><div class="card-t"><h3>나의 현재 상태</h3><small>은퇴 후 ${a.quarter}분기</small></div><div class="after-meters">${[['평판',a.reputation],['인맥',a.network],['전문 역량',a.skill],['체력',a.energy],['생활 만족',a.family]].map(([k,v])=>`<div><span>${k}</span><meter min="0" max="100" value="${v}"></meter><b>${Math.round(v)}</b></div>`).join('')}</div><div class="kv"><span>CLUBHOUSE 팔로워 (은퇴 이후)</span><b>${snsNumber(a.followers)}</b></div></section>${last?`<section class="card"><div class="card-t"><h3>지난 분기 결과</h3></div><p>${esc(last.note)}</p><div class="kv"><span>수입</span><b>${money(last.income)}</b></div><div class="kv"><span>지출</span><b>${money(last.expense)}</b></div><div class="kv"><span>순현금 변화</span><b>${money(last.income-last.expense)}</b></div></section>`:''}${a.finished?'<section class="card"><h3>두 번째 커리어 완료</h3><p>은퇴 후의 시간까지 모두 기록했습니다.</p></section>':`<section class="card"><div class="card-t"><h3>다음 분기 계획</h3><small>3개월 진행</small></div><div class="after-jobs">${a.offers.map(o=>`<label class="after-job ${o.reason?'locked':''}"><input type="radio" name="after-job" value="${o.key}" ${o.reason?'disabled':''} ${o.key===a.job&&!o.reason?'checked':''}><span><b>${esc(o.name)}</b><small>${o.reason?esc(o.reason):`${o.key==='business'||o.key==='academy'?'운영 수익 변동':'예상 분기 보수 '+money(o.salary)}${o.cost?' · 초기 비용 '+money(o.cost):''}`}</small></span></label>`).join('')}</div><div class="field" id="after-team-field" hidden><label for="after-team">소속 구단 (가상 제안)</label><select id="after-team">${KBO_TEAMS.map(t=>`<option value="${esc(t.id)}" ${(a.team||G().team)===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></div><div class="field"><label for="after-act">이번 분기 활동</label><select id="after-act">${Object.entries(acts).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></div><p class="hint">직업 변경은 분기 단위입니다. 생활비와 창업 비용은 현금에서 차감되며 수익은 확정되지 않습니다.</p><button class="btn full" id="after-next">다음 분기 진행</button></section>`}<section class="card"><div class="card-t"><h3>두 번째 커리어 기록</h3><small>${a.history.length}분기</small></div>${a.history.slice().reverse().map(h=>`<details><summary>${e.year+Math.floor((h.q-1)/4)}년 ${(h.q-1)%4+1}분기 · ${esc(names[h.job][0])}</summary><p>${esc(acts[h.action])} · ${esc(h.note)}</p><div class="kv"><span>순현금 변화</span><b>${money(h.income-h.expense)}</b></div><div class="kv"><span>잔액</span><b>${money(h.cash)}</b></div></details>`).join('')||'<p class="hint">첫 분기를 선택하면 기록이 시작됩니다.</p>'}</section><button class="btn sub full" id="after-backup">커리어 백업</button><button class="btn full" id="after-slots">커리어 관리</button>`;
+    s.innerHTML=`<div class="hdr"><div><h1>두 번째 커리어</h1><div class="date">${a.year}년 · ${a.season}분기 · ${a.age}세</div></div><button class="btn sub" id="after-return">선수 기록</button></div><section class="card after-hero"><small>AFTER THE GAME · ${esc(Game.DIFFICULTIES[e.metrics.difficulty].name)}</small><h2>${esc(names[a.job][0])}</h2><p>${esc(e.title)}${a.team?' · '+esc(teamName(a.team)):''}</p><div class="after-money"><small>현재 현금 자산</small><b>${money(a.cash)}</b></div>${a.cash<0?'<p class="hint">현금 부족 · 부채 상태입니다. 소득을 확보하세요.</p>':''}</section><section class="card"><div class="card-t"><h3>나의 현재 상태</h3><small>은퇴 후 ${a.quarter}분기</small></div><div class="after-meters">${[['평판',a.reputation],['인맥',a.network],['전문 역량',a.skill],['체력',a.energy],['생활 만족',a.family]].map(([k,v])=>`<div><span>${k}</span><meter min="0" max="100" value="${v}"></meter><b>${Math.round(v)}</b></div>`).join('')}</div><div class="kv"><span>슈퍼스타그램 팔로워 (은퇴 이후)</span><b>${snsNumber(a.followers)}</b></div></section>${last?`<section class="card"><div class="card-t"><h3>지난 분기 결과</h3></div><p>${esc(last.note)}</p><div class="kv"><span>수입</span><b>${money(last.income)}</b></div><div class="kv"><span>지출</span><b>${money(last.expense)}</b></div><div class="kv"><span>순현금 변화</span><b>${money(last.income-last.expense)}</b></div></section>`:''}${a.finished?'<section class="card"><h3>두 번째 커리어 완료</h3><p>은퇴 후의 시간까지 모두 기록했습니다.</p></section>':`<section class="card"><div class="card-t"><h3>다음 분기 계획</h3><small>3개월 진행</small></div><div class="after-jobs">${a.offers.map(o=>`<label class="after-job ${o.reason?'locked':''}"><input type="radio" name="after-job" value="${o.key}" ${o.reason?'disabled':''} ${o.key===a.job&&!o.reason?'checked':''}><span><b>${esc(o.name)}</b><small>${o.reason?esc(o.reason):`${o.key==='business'||o.key==='academy'?'운영 수익 변동':'예상 분기 보수 '+money(o.salary)}${o.cost?' · 초기 비용 '+money(o.cost):''}`}</small></span></label>`).join('')}</div><div class="field" id="after-team-field" hidden><label for="after-team">소속 구단 (가상 제안)</label><select id="after-team">${KBO_TEAMS.map(t=>`<option value="${esc(t.id)}" ${(a.team||G().team)===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></div><div class="field"><label for="after-act">이번 분기 활동</label><select id="after-act">${Object.entries(acts).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></div><p class="hint">직업 변경은 분기 단위입니다. 생활비와 창업 비용은 현금에서 차감되며 수익은 확정되지 않습니다.</p><button class="btn full" id="after-next">다음 분기 진행</button></section>`}<section class="card"><div class="card-t"><h3>두 번째 커리어 기록</h3><small>${a.history.length}분기</small></div>${a.history.slice().reverse().map(h=>`<details><summary>${e.year+Math.floor((h.q-1)/4)}년 ${(h.q-1)%4+1}분기 · ${esc(names[h.job][0])}</summary><p>${esc(acts[h.action])} · ${esc(h.note)}</p><div class="kv"><span>순현금 변화</span><b>${money(h.income-h.expense)}</b></div><div class="kv"><span>잔액</span><b>${money(h.cash)}</b></div></details>`).join('')||'<p class="hint">첫 분기를 선택하면 기록이 시작됩니다.</p>'}</section><button class="btn sub full" id="after-backup">커리어 백업</button><button class="btn full" id="after-slots">커리어 관리</button>`;
     $('#after-return').onclick=ending;$('#after-backup').onclick=()=>downloadJson(Game.slotBackup(Game.slotList().find(v=>v.active)?.i??0),'career-high-after.json');$('#after-slots').onclick=()=>{if(Game.save())slotsSheet();else toast('저장 실패');};
     if(!a.finished){const selected=()=>s.querySelector('input[name="after-job"]:checked')?.value;const refresh=()=>{const k=selected();$('#after-team-field').hidden=!club(k);$('#after-team').disabled=k===a.job&&!!a.team;if(k===a.job&&a.team)$('#after-team').value=a.team;};s.querySelectorAll('input[name="after-job"]').forEach(x=>x.onchange=refresh);if(!selected()){const first=s.querySelector('input[name="after-job"]:not(:disabled)');if(first)first.checked=true;}refresh();$('#after-next').onclick=()=>{const k=selected(),r=Game.afterAdvance(k,$('#after-act').value,club(k)?$('#after-team').value:null);if(!r.ok)return toast(r.error);afterDashboard();window.scrollTo(0,0);};}window.scrollTo(0,0);
   }
@@ -1500,9 +1584,9 @@ const UI = (() => {
       <div class="card"><div class="card-t"><h3>인생</h3></div>
         <div class="kv"><span>모은 돈</span><b>${Game.won(S.money)}</b></div><div class="kv"><span>집</span><b>${HOUSES.find((x) => x.id === S.house).name}</b></div>
         <div class="kv"><span>차</span><b>${S.car ? CARS.find((x) => x.id === S.car).name : '-'}</b></div><div class="kv"><span>배우자</span><b>${h ? h.name : '-'}</b></div></div>
-      ${careerGraph()}${storyCard()}${albumCard()}<div class="card"><div class="card-t"><h3>CLUBHOUSE · 팬들과의 추억</h3><small>${Game.snsInfo().nextId-1}개 게시물</small></div><button class="btn sub" id="end-sns">SNS 기록 돌아보기</button></div><button class="btn sub full" id="end-backup">이 커리어 백업</button><button class="btn full" id="end-new">커리어 관리 / 새 선수</button>`;
+      ${careerGraph()}${storyCard()}${albumCard()}<div class="card"><div class="card-t"><h3>슈퍼스타그램 · 팬들과의 추억</h3><small>${Game.snsInfo().nextId-1}개 게시물</small></div><button class="btn sub" id="end-sns">SNS 기록 돌아보기</button></div><button class="btn sub full" id="end-backup">이 커리어 백업</button><button class="btn full" id="end-new">커리어 관리 / 새 선수</button>`;
     $('#end-after').onclick=afterDashboard;
-    $('#end-sns').onclick=()=>sheet({title:'CLUBHOUSE · 커리어 회고',body:`<p class="hint">팔로워 ${snsNumber(Game.snsInfo().followers)} · 팬 호감도 ${Game.snsInfo().approval}</p>${Game.snsInfo().posts.map(p=>snsPostCard(p,true)).join('')||'<p class="hint">남긴 게시물이 없습니다.</p>'}`,buttons:[{label:'확인'}]});
+    $('#end-sns').onclick=()=>sheet({title:'슈퍼스타그램 · 커리어 회고',body:`<p class="hint">팔로워 ${snsNumber(Game.snsInfo().followers)} · 팬 호감도 ${Game.snsInfo().approval}</p>${Game.snsInfo().posts.map(p=>snsPostCard(p,true)).join('')||'<p class="hint">남긴 게시물이 없습니다.</p>'}`,buttons:[{label:'확인'}]});
     $('#end-backup').onclick=()=>downloadJson(Game.slotBackup(Game.slotList().find(v=>v.active)?.i??0),'career-high-retired.json');
     $('#end-new').onclick = () => { if(Game.save())slotsSheet();else toast('저장 실패 · 백업을 권장합니다.'); };
     window.scrollTo(0,0);
