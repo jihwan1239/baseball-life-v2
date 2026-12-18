@@ -792,3 +792,42 @@ body:has(.intro){background:#101b2d}
 .smart-chat-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.smart-chat-actions .btn.full,.smart-chat-actions .hint{grid-column:1/-1}.smart-chat-actions .btn{font-size:13px;line-height:1.4;white-space:normal;padding:10px 6px}.smart-chat-actions .hint{margin:0}
 @media(min-width:700px){.sheet.conversation-sheet{border-radius:22px;height:min(90dvh,850px);max-height:90dvh}}
 @media(max-height:570px){.dialogue-head{padding:8px 12px}.dialogue-head .chat-av{width:35px;height:35px}.dialogue-replies{max-height:50dvh}.dialogue-choice{min-height:40px;padding:8px 10px}}
+
+/* v4.0.3 — season-first home dashboard */
+.home-season{padding:14px 13px 10px;border-top:3px solid var(--team)}
+.home-season-header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.home-season-header>div{min-width:0}
+.home-season-header small{display:block;font-size:12px;font-weight:650;color:var(--sub);margin-bottom:3px}
+.home-season-header h2{font-size:22px;line-height:1.25;letter-spacing:-.6px;margin:0;overflow-wrap:anywhere}
+.home-link{display:inline-flex;align-items:center;justify-content:center;gap:3px;flex:none;padding:5px 0 5px 7px;min-height:32px;border:0;background:transparent;color:var(--team);font:inherit;font-size:12px;font-weight:750;cursor:pointer}
+.home-link svg{width:13px;height:13px}
+.home-phase-line{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;margin:10px 0 7px}
+.home-phase-line b{font-variant-numeric:tabular-nums}.home-phase-line span{color:var(--sub);text-align:right}
+.home-timeline{display:flex;position:relative;gap:1px;height:9px;margin:0 2px}
+.home-timeline i{min-width:1px;height:100%;border-radius:2px}
+.home-timeline b{position:absolute;top:-3px;height:15px;width:3px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--card);transform:translateX(-50%)}
+.home-months{display:flex;justify-content:space-between;font-size:10px;color:var(--sub);margin:5px 0 8px}
+.home-schedule{font-size:13px;line-height:1.55;padding:8px 0 9px;color:var(--text);border-top:1px solid var(--line);overflow-wrap:anywhere}
+.home-season-kpis{display:flex;border-top:1px solid var(--line);padding-top:6px;text-align:center;gap:0}
+.home-season-kpis>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 3px}
+.home-season-kpis>div+div{border-left:1px solid var(--line)}
+.home-season-kpis small{font-size:11px;color:var(--sub)}.home-season-kpis b{font-size:23px;line-height:1;font-family:var(--fnum);font-variant-numeric:tabular-nums}.home-season-kpis span{font-size:10px;color:var(--sub);overflow-wrap:anywhere}
+.home-player{padding:10px 12px}.home-player-head{display:flex;align-items:center;gap:9px}
+.home-player .avatar{width:46px;height:46px;border-radius:7px;flex:none}.home-player-name{flex:1;min-width:0}
+.home-player-name>b{display:block;font-size:15px;overflow-wrap:anywhere}.home-player-name>small{display:block;font-size:11px;line-height:1.4;color:var(--sub)}
+.home-player-ovr{flex:none;text-align:right;display:grid;gap:2px}.home-player-ovr>b{font-family:var(--fnum);font-size:20px;line-height:1;font-variant-numeric:tabular-nums}.home-player-ovr>small{font-size:10px;color:var(--sub)}
+.home-player .home-gauges{margin-top:8px;gap:4px}.home-player .gauge{line-height:1.1}
+.home-warning{display:flex;align-items:center;gap:4px;color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,var(--card));border-radius:5px;font-size:12px;font-weight:650;margin-top:7px;padding:6px 8px;width:100%;text-align:left}
+.home-warning-link{border:0;justify-content:space-between;cursor:pointer;font-family:inherit}.home-warning-link svg{width:14px;height:14px}
+.home-weekly{padding:10px 12px}.home-weekly .card-t{margin-bottom:4px;align-items:center}.home-weekly .card-t h3{margin:0}
+.home-result{display:flex;align-items:center;gap:7px;width:100%;min-height:49px;padding:6px 0;background:transparent;border:0;border-top:1px solid var(--line);font:inherit;color:var(--text);text-align:left;cursor:pointer}
+.home-result>div{flex:1;min-width:0}.home-result b{font-size:13px;display:block;overflow-wrap:anywhere}.home-result small{font-size:11px;color:var(--sub);display:block;line-height:1.4;margin-top:3px;overflow-wrap:anywhere}
+.home-result>span{flex:none;font-size:12px;font-weight:650}.home-result svg,.home-notice svg{width:13px;height:13px;flex:none;color:var(--sub)}
+.home-history{border-top:1px solid var(--line)}.home-history summary{font-size:12px;color:var(--sub);padding:9px 1px;cursor:pointer}
+.home-notice{display:flex;align-items:center;gap:7px;padding:7px 0 0;border-top:1px solid var(--line);font:inherit;text-align:left;width:100%;color:var(--text);background:transparent}
+.home-notice span{font-size:11px;color:var(--sub);flex:none}.home-notice b{font-size:12px;min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.home-empty{margin:5px 0 8px}
+.home-actions{padding:10px 12px}.home-actions .card-t{margin-bottom:7px}.home-actions .tile{min-height:54px;padding:6px 7px;border-radius:6px}
+.home-actions .tile b{font-size:13px}.home-actions .tile small{font-size:10px}
+@media(max-width:360px){.home-season-header h2{font-size:20px}.home-season-kpis b{font-size:20px}.home-result>span{font-size:11px}.home-player .avatar{width:42px;height:42px}}
+.screen.has-week-dock:has(.compact-dock){padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
